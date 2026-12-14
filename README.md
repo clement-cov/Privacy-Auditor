@@ -1,0 +1,38 @@
+# Privacy Auditor — Benchmark CMP UX & Wording (Luxe)
+
+Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 10 plus grandes maisons de luxe internationales (incluant **Van Cleef & Arpels**) sur **5 législations majeures** basées sur les textes les plus récents (2024–2026).
+
+## Législations & Pays couverts
+
+| Code | Pays | Autorité | Textes récents intégrés |
+| :--- | :--- | :--- | :--- |
+| **GDPR** | France (UE) | CNIL & EDPB | RGPD Art. 5 & 7, Loi I&L Art. 82, Lignes directrices CNIL & EDPB Cookie Banner Taskforce |
+| **CPRA** | États-Unis (Californie) | CPPA & Cal. AG | CCPA/CPRA §1798.135, Regs §7004 (Symmetry in Choice), CPPA Advisory 2024-02, Global Privacy Control (GPC) |
+| **APPI** | Japon | PPC & MIC | APPI Art. 26-2/31 (*Personally Referable Information*) + *Telecommunications Business Act* (TBA Art. 27-12, 外部送信) |
+| **PIPA** | Corée du Sud | PIPC | Directive PIPC 2024 sur les données comportementales (행태정보) & Amendement PIPA du 11 sept. 2026 (jusqu'à 10 % du CA) |
+| **LGPD** | Brésil *(parfois notée LGPR)* | ANPD | LGPD Lei nº 13.709/2018 (Art. 6, 8 & 9) & *Guia Orientativo sobre Cookies* de l'ANPD |
+
+## Maisons incluses (Panel de 10)
+
+1. **Van Cleef & Arpels** *(Richemont — mise en avant)*
+2. **Hermès** *(Indépendant)*
+3. **Louis Vuitton** *(LVMH)*
+4. **Chanel** *(Indépendant)*
+5. **Dior** *(LVMH)*
+6. **Cartier** *(Richemont)*
+7. **Gucci** *(Kering)*
+8. **Prada** *(Indépendant)*
+9. **Tiffany & Co.** *(LVMH)*
+10. **Saint Laurent** *(Kering)*
+
+*(Vous pouvez également ajouter n'importe quelle autre marque via le bouton « Ajouter un site ».)*
+
+## Lancer l'outil
+
+- **Directement dans le navigateur** : ouvrez `index.html` (fonctionne hors-ligne sans installation).
+- **Ou via un serveur local** :
+  ```bash
+  cd Privacy-Auditor
+  python3 -m http.server 8080
+  ```
+  Puis ouvrez `http://localhost:8080`.

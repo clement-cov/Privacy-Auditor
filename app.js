@@ -1,0 +1,1201 @@
+/* ==========================================================================
+   CMP Luxury Observatory — Main Application Logic
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'cmp_luxury_observatory_state_v1';
+  const THRESHOLD = 65;
+
+  const REGULATIONS = window.CMP_REGULATIONS;
+  const LAW_ORDER = window.CMP_REGULATION_ORDER;
+  const SCORE_LEVELS = window.CMP_SCORE_LEVELS;
+
+  // Deep clone baseline brands so user edits can be cleanly reset
+  function cloneData(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function loadBrandsState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed.brands) || !parsed.brands.length) {
+        return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+      }
+      return {
+        brands: parsed.brands,
+        editedKeys: parsed.editedKeys || {}
+      };
+    } catch (e) {
+      return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+    }
+  }
+
+  const persisted = loadBrandsState();
+
+  const state = {
+    brands: persisted.brands,
+    editedKeys: persisted.editedKeys,
+    activeLaw: 'GDPR',
+    activeGroup: 'ALL',
+    activeCriteriaTab: 'ux',
+    spotlightVca: true,
+    searchQuery: '',
+    sortBy: 'global_desc',
+    drawerBrandId: null
+  };
+
+  function saveState() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          brands: state.brands,
+          editedKeys: state.editedKeys
+        })
+      );
+    } catch (e) {
+      // ignore quota errors
+    }
+    updateResetButtonVisibility();
+  }
+
+  function sum(arr) {
+    return arr.reduce((acc, v) => acc + Number(v || 0), 0);
+  }
+
+  function getBrandScores(brand, lawId) {
+    const audit = brand.audits[lawId];
+    const ux = sum(audit.ux);
+    const wording = sum(audit.wording);
+    const global = Math.round((ux + wording) / 2);
+    return { ux, wording, global };
+  }
+
+  function getQuadrantInfo(ux, wording) {
+    if (ux >= THRESHOLD && wording >= THRESHOLD) {
+      return {
+        id: 'exemplary',
+        label: 'Exemplaire',
+        short: 'Conforme',
+        tone: 'success',
+        color: '#1A6B4F'
+      };
+    }
+    if (ux >= THRESHOLD && wording < THRESHOLD) {
+      return {
+        id: 'ux_only',
+        label: 'Wording lacunaire',
+        short: 'Wording faible',
+        tone: 'warn',
+        color: '#B5690A'
+      };
+    }
+    if (ux < THRESHOLD && wording >= THRESHOLD) {
+      return {
+        id: 'wording_only',
+        label: 'Dark patterns UX',
+        short: 'UX asymétrique',
+        tone: 'warn',
+        color: '#B5690A'
+      };
+    }
+    return {
+      id: 'risk',
+      label: 'Risque élevé',
+      short: 'Non conforme',
+      tone: 'danger',
+      color: '#B42318'
+    };
+  }
+
+  function getBarColor(score) {
+    if (score >= 80) return '#1A6B4F';
+    if (score >= THRESHOLD) return '#4A8F73';
+    if (score >= 50) return '#C27803';
+    return '#B42318';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function updateResetButtonVisibility() {
+    const hasEdits =
+      Object.keys(state.editedKeys).length > 0 ||
+      state.brands.length !== window.CMP_BRANDS.length;
+    const btn = document.getElementById('btnResetEdits');
+    if (btn) btn.classList.toggle('hidden', !hasEdits);
+  }
+
+  /* ---------- Render Law Switcher ---------- */
+  function renderLawSwitcher() {
+    const container = document.getElementById('lawSwitcher');
+    container.innerHTML = LAW_ORDER.map((lawId) => {
+      const reg = REGULATIONS[lawId];
+      const avgGlobal = Math.round(
+        state.brands.reduce((acc, b) => acc + getBrandScores(b, lawId).global, 0) /
+          state.brands.length
+      );
+      const isActive = state.activeLaw === lawId;
+      const aliasTag = reg.aliasNote ? ` · <span style="opacity:0.75;font-weight:400;">ex-LGPR</span>` : '';
+      return `
+        <button
+          type="button"
+          class="law-btn ${isActive ? 'active' : ''}"
+          role="tab"
+          aria-selected="${isActive}"
+          data-law="${lawId}"
+        >
+          <div class="law-btn-top">
+            <span class="law-btn-title">
+              <span class="law-btn-flag">${reg.flag}</span>
+              ${reg.code}${aliasTag}
+            </span>
+            <span class="law-btn-avg">${avgGlobal}/100</span>
+          </div>
+          <div class="law-btn-country">${escapeHtml(reg.country)}</div>
+          <div class="law-btn-model">${escapeHtml(reg.consentModel)}</div>
+        </button>
+      `;
+    }).join('');
+
+    container.querySelectorAll('.law-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeLaw = btn.dataset.law;
+        renderAll();
+      });
+    });
+  }
+
+  /* ---------- Render Legal Context Banner ---------- */
+  function renderLegalContext() {
+    const reg = REGULATIONS[state.activeLaw];
+    const el = document.getElementById('legalContextCard');
+    el.innerHTML = `
+      <div>
+        <div class="legal-context-head">
+          <h2 class="legal-law-name">${reg.flag} ${escapeHtml(reg.name)}</h2>
+          <span class="mono-tag">${escapeHtml(reg.latestUpdate)}</span>
+        </div>
+        <p class="legal-summary">${escapeHtml(reg.legalBasisSummary)}</p>
+      </div>
+      <div class="legal-meta-grid">
+        <div class="legal-meta-item">
+          <label>Autorité de contrôle</label>
+          <span>${escapeHtml(reg.authority)}</span>
+        </div>
+        <div class="legal-meta-item">
+          <label>Modèle juridique</label>
+          <span>${escapeHtml(reg.consentModel)}</span>
+        </div>
+        <div class="legal-meta-item">
+          <label>Pays / Langue auditée</label>
+          <span>${escapeHtml(reg.country)} · ${escapeHtml(reg.language)}</span>
+        </div>
+        <div class="legal-meta-item">
+          <label>Sanction maximale</label>
+          <span class="penalty-text">${escapeHtml(reg.maxPenalty)}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ---------- Render SVG 2D Matrix ---------- */
+  function renderMatrix() {
+    const reg = REGULATIONS[state.activeLaw];
+    document.getElementById('matrixTitle').textContent = `Matrice de Conformité — ${reg.code} (${reg.country})`;
+    document.getElementById('matrixCountryBadge').textContent = `${reg.flag} ${reg.country} · ${reg.countryCode}`;
+
+    const svg = document.getElementById('matrixSvg');
+    const W = 820;
+    const H = 520;
+    const pad = { top: 34, right: 44, bottom: 56, left: 66 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+
+    const xScale = (v) => pad.left + (Math.max(0, Math.min(100, v)) / 100) * plotW;
+    const yScale = (v) => pad.top + plotH - (Math.max(0, Math.min(100, v)) / 100) * plotH;
+
+    const tx = xScale(THRESHOLD);
+    const ty = yScale(THRESHOLD);
+
+    // Compute visible brands and averages
+    const allWithScores = state.brands.map((b) => {
+      const scores = getBrandScores(b, state.activeLaw);
+      const matchesGroup = state.activeGroup === 'ALL' || b.group === state.activeGroup;
+      return { brand: b, ...scores, matchesGroup };
+    });
+
+    const activeSubset = allWithScores.filter((d) => d.matchesGroup);
+    const avgWording = activeSubset.length
+      ? activeSubset.reduce((s, d) => s + d.wording, 0) / activeSubset.length
+      : 0;
+    const avgUx = activeSubset.length
+      ? activeSubset.reduce((s, d) => s + d.ux, 0) / activeSubset.length
+      : 0;
+
+    // Smart collision avoidance for overlapping coordinates
+    const coordCount = {};
+    const positioned = allWithScores.map((item) => {
+      const key = `${item.wording}_${item.ux}`;
+      const idx = coordCount[key] || 0;
+      coordCount[key] = idx + 1;
+      const angle = idx * 2.1;
+      const radius = idx === 0 ? 0 : 12;
+      const cx = xScale(item.wording) + Math.cos(angle) * radius;
+      const cy = yScale(item.ux) + Math.sin(angle) * radius;
+      return { ...item, cx, cy };
+    });
+
+    // Smart label placement to avoid overlapping text labels
+    const placedLabels = [];
+    positioned.forEach((p) => {
+      const candidates = [
+        { dx: 18, dy: 4, anchor: 'start' },
+        { dx: -18, dy: 4, anchor: 'end' },
+        { dx: 0, dy: -20, anchor: 'middle' },
+        { dx: 0, dy: 26, anchor: 'middle' },
+        { dx: 16, dy: -14, anchor: 'start' },
+        { dx: -16, dy: -14, anchor: 'end' },
+        { dx: 16, dy: 20, anchor: 'start' },
+        { dx: -16, dy: 20, anchor: 'end' }
+      ];
+
+      const estW = p.brand.shortName.length * 6.5 + 8;
+      const estH = 16;
+
+      let chosen = candidates[0];
+      for (const c of candidates) {
+        const lx = p.cx + c.dx;
+        const ly = p.cy + c.dy;
+        const boxLeft = c.anchor === 'start' ? lx : c.anchor === 'end' ? lx - estW : lx - estW / 2;
+        const boxRight = boxLeft + estW;
+        const boxTop = ly - 11;
+        const boxBottom = boxTop + estH;
+
+        // Stay inside plot bounds
+        if (boxLeft < pad.left + 2 || boxRight > W - pad.right + 16 || boxTop < pad.top + 2 || boxBottom > pad.top + plotH - 2) {
+          continue;
+        }
+
+        const collidesNode = positioned.some(
+          (other) =>
+            other.brand.id !== p.brand.id &&
+            other.cx + 15 > boxLeft &&
+            other.cx - 15 < boxRight &&
+            other.cy + 15 > boxTop &&
+            other.cy - 15 < boxBottom
+        );
+
+        const collidesLabel = placedLabels.some(
+          (b) => !(boxRight < b.left || boxLeft > b.right || boxBottom < b.top || boxTop > b.bottom)
+        );
+
+        if (!collidesNode && !collidesLabel) {
+          chosen = c;
+          break;
+        }
+      }
+
+      const lx = p.cx + chosen.dx;
+      const ly = p.cy + chosen.dy;
+      const boxLeft = chosen.anchor === 'start' ? lx : chosen.anchor === 'end' ? lx - estW : lx - estW / 2;
+      placedLabels.push({ left: boxLeft, right: boxLeft + estW, top: ly - 11, bottom: ly - 11 + estH });
+      p.labelPos = { x: lx, y: ly, anchor: chosen.anchor };
+    });
+
+    // Grid ticks
+    const ticks = [0, 20, 40, 60, 80, 100];
+    const gridLinesSvg = ticks
+      .map((t) => {
+        const gx = xScale(t);
+        const gy = yScale(t);
+        return `
+          <line x1="${gx}" y1="${pad.top}" x2="${gx}" y2="${pad.top + plotH}" stroke="#E8E2D6" stroke-width="1" />
+          <line x1="${pad.left}" y1="${gy}" x2="${pad.left + plotW}" y2="${gy}" stroke="#E8E2D6" stroke-width="1" />
+          <text x="${gx}" y="${pad.top + plotH + 20}" text-anchor="middle" fill="#7C766B" font-family="JetBrains Mono, monospace" font-size="11">${t}</text>
+          <text x="${pad.left - 12}" y="${gy + 4}" text-anchor="end" fill="#7C766B" font-family="JetBrains Mono, monospace" font-size="11">${t}</text>
+        `;
+      })
+      .join('');
+
+    // Quadrant backgrounds
+    const quadrantsSvg = `
+      <!-- Top-Right: Exemplary -->
+      <rect x="${tx}" y="${pad.top}" width="${pad.left + plotW - tx}" height="${ty - pad.top}" fill="#EAF5F0" fill-opacity="0.62" />
+      <!-- Top-Left: UX OK, Wording weak -->
+      <rect x="${pad.left}" y="${pad.top}" width="${tx - pad.left}" height="${ty - pad.top}" fill="#FDF4E6" fill-opacity="0.52" />
+      <!-- Bottom-Right: Wording OK, UX Dark Patterns -->
+      <rect x="${tx}" y="${ty}" width="${pad.left + plotW - tx}" height="${pad.top + plotH - ty}" fill="#FDF4E6" fill-opacity="0.52" />
+      <!-- Bottom-Left: High Risk -->
+      <rect x="${pad.left}" y="${ty}" width="${tx - pad.left}" height="${pad.top + plotH - ty}" fill="#FDECEB" fill-opacity="0.58" />
+
+      <!-- Quadrant threshold lines (65 / 65) -->
+      <line x1="${tx}" y1="${pad.top}" x2="${tx}" y2="${pad.top + plotH}" stroke="#B8AFA0" stroke-width="1.2" />
+      <line x1="${pad.left}" y1="${ty}" x2="${pad.left + plotW}" y2="${ty}" stroke="#B8AFA0" stroke-width="1.2" />
+
+      <!-- Quadrant Labels -->
+      <text x="${pad.left + plotW - 10}" y="${pad.top + 18}" text-anchor="end" fill="#1A6B4F" font-size="10.5" font-weight="700" letter-spacing="0.06em">EXEMPLAIRE · CONFORME</text>
+      <text x="${pad.left + 10}" y="${pad.top + 18}" text-anchor="start" fill="#9A5B0A" font-size="10.5" font-weight="700" letter-spacing="0.06em">UX PROPRE · WORDING LACUNAIRE</text>
+      <text x="${pad.left + plotW - 10}" y="${pad.top + plotH - 10}" text-anchor="end" fill="#9A5B0A" font-size="10.5" font-weight="700" letter-spacing="0.06em">WORDING SOLIDE · DARK PATTERNS UX</text>
+      <text x="${pad.left + 10}" y="${pad.top + plotH - 10}" text-anchor="start" fill="#B42318" font-size="10.5" font-weight="700" letter-spacing="0.06em">RISQUE RÉGLEMENTAIRE ÉLEVÉ</text>
+    `;
+
+    // Market Average Crosshairs
+    const ax = xScale(avgWording);
+    const ay = yScale(avgUx);
+    const avgSvg = `
+      <line x1="${ax}" y1="${pad.top}" x2="${ax}" y2="${pad.top + plotH}" stroke="#8C6E3A" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.75" />
+      <line x1="${pad.left}" y1="${ay}" x2="${pad.left + plotW}" y2="${ay}" stroke="#8C6E3A" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.75" />
+      <rect x="${ax - 38}" y="${pad.top - 22}" width="76" height="18" rx="4" fill="#F7F1E3" stroke="#B5945B" stroke-width="1" />
+      <text x="${ax}" y="${pad.top - 9}" text-anchor="middle" fill="#8C6E3A" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">Moy ${Math.round(avgWording)}</text>
+      <rect x="${pad.left + plotW + 4}" y="${ay - 9}" width="38" height="18" rx="4" fill="#F7F1E3" stroke="#B5945B" stroke-width="1" />
+      <text x="${pad.left + plotW + 23}" y="${ay + 3.5}" text-anchor="middle" fill="#8C6E3A" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">${Math.round(avgUx)}</text>
+    `;
+
+    // Brand nodes (render Van Cleef & Arpels last so it sits on top)
+    const sortedForPaint = [...positioned].sort((a, b) => (a.brand.featured ? 1 : 0) - (b.brand.featured ? 1 : 0));
+
+    const nodesSvg = sortedForPaint
+      .map((p) => {
+        const q = getQuadrantInfo(p.ux, p.wording);
+        const isVca = p.brand.featured && state.spotlightVca;
+        const fill = isVca ? '#B5945B' : q.color;
+        const r = isVca ? 14.5 : 12.5;
+        const dimmedClass = p.matchesGroup ? '' : 'dimmed';
+
+        return `
+          <g class="brand-node ${dimmedClass}" data-brand-id="${p.brand.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.brand.name)} : UX ${p.ux}/100, Wording ${p.wording}/100">
+            ${
+              isVca
+                ? `<circle cx="${p.cx}" cy="${p.cy}" r="${r + 7}" fill="#B5945B" fill-opacity="0.18" />
+                   <circle cx="${p.cx}" cy="${p.cy}" r="${r + 3.5}" fill="none" stroke="#B5945B" stroke-width="1.5" stroke-dasharray="3 2" />`
+                : ''
+            }
+            <circle class="node-circle" cx="${p.cx}" cy="${p.cy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="2.2" />
+            <text x="${p.cx}" y="${p.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="${p.brand.monogram.length > 2 ? 8.5 : 9.5}" font-weight="700">${escapeHtml(p.brand.monogram)}</text>
+            <text
+              x="${p.labelPos.x}"
+              y="${p.labelPos.y}"
+              text-anchor="${p.labelPos.anchor}"
+              fill="${isVca ? '#7A5B26' : '#161513'}"
+              font-family="Inter, sans-serif"
+              font-size="${isVca ? 12 : 11.5}"
+              font-weight="${isVca ? 700 : 600}"
+              paint-order="stroke"
+              stroke="#FCFBF8"
+              stroke-width="3.5"
+              stroke-linejoin="round"
+            >${escapeHtml(p.brand.shortName)}</text>
+          </g>
+        `;
+      })
+      .join('');
+
+    // Axes titles
+    const axesSvg = `
+      <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#CFC6B4" stroke-width="1.2" />
+      <text x="${pad.left + plotW / 2}" y="${H - 12}" text-anchor="middle" fill="#161513" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">
+        WORDING — Conformité Textuelle (/100) →
+      </text>
+      <text transform="translate(18, ${pad.top + plotH / 2}) rotate(-90)" text-anchor="middle" fill="#161513" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">
+        UX — Conformité Visuelle (/100) →
+      </text>
+    `;
+
+    svg.innerHTML = quadrantsSvg + gridLinesSvg + avgSvg + axesSvg + nodesSvg;
+
+    // Bind tooltip & click events on brand nodes
+    const tooltip = document.getElementById('matrixTooltip');
+    const stage = svg.parentElement;
+
+    svg.querySelectorAll('.brand-node').forEach((node) => {
+      const brandId = node.dataset.brandId;
+      const brand = state.brands.find((b) => b.id === brandId);
+      const scores = getBrandScores(brand, state.activeLaw);
+      const audit = brand.audits[state.activeLaw];
+      const url = brand.urls[state.activeLaw];
+
+      const showTip = (evt) => {
+        tooltip.innerHTML = `
+          <div class="tt-head">
+            <span class="tt-brand">${escapeHtml(brand.name)}</span>
+            <span class="tt-group">${escapeHtml(brand.group)} · ${escapeHtml(brand.cmp)}</span>
+          </div>
+          <div class="tt-url">${escapeHtml(url)}</div>
+          <div class="tt-scores">
+            <div class="tt-metric"><label>UX Visuel</label><strong>${scores.ux}/100</strong></div>
+            <div class="tt-metric"><label>Wording</label><strong>${scores.wording}/100</strong></div>
+            <div class="tt-metric"><label>Global</label><strong>${scores.global}/100</strong></div>
+          </div>
+          <div class="tt-finding">${escapeHtml(audit.keyFinding)}</div>
+        `;
+        tooltip.classList.remove('hidden');
+
+        const rect = stage.getBoundingClientRect();
+        let left = evt.clientX - rect.left + 16;
+        let top = evt.clientY - rect.top - 24;
+        if (left + 280 > rect.width) left = evt.clientX - rect.left - 286;
+        if (top + 170 > rect.height) top = rect.height - 178;
+        if (top < 8) top = 8;
+        if (left < 8) left = 8;
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+      };
+
+      node.addEventListener('mouseenter', showTip);
+      node.addEventListener('mousemove', showTip);
+      node.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+      node.addEventListener('click', () => openDrawer(brandId));
+      node.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openDrawer(brandId);
+        }
+      });
+    });
+  }
+
+  /* ---------- Render KPIs, VCA Spotlight & Active Criteria ---------- */
+  function renderSidePanel() {
+    const reg = REGULATIONS[state.activeLaw];
+    const scored = state.brands
+      .map((b) => ({ brand: b, ...getBrandScores(b, state.activeLaw) }))
+      .sort((a, b) => b.global - a.global || b.ux - a.ux);
+
+    const avgUx = Math.round(scored.reduce((s, d) => s + d.ux, 0) / scored.length);
+    const avgWording = Math.round(scored.reduce((s, d) => s + d.wording, 0) / scored.length);
+    const avgGlobal = Math.round((avgUx + avgWording) / 2);
+    const compliantCount = scored.filter((d) => d.ux >= THRESHOLD && d.wording >= THRESHOLD).length;
+
+    document.getElementById('kpiGrid').innerHTML = `
+      <div class="kpi-card">
+        <div class="kpi-label">Moyenne UX</div>
+        <div class="kpi-value">${avgUx}<span style="font-size:13px;color:var(--ink-muted)">/100</span></div>
+        <div class="kpi-sub">Conformité visuelle</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Moyenne Wording</div>
+        <div class="kpi-value">${avgWording}<span style="font-size:13px;color:var(--ink-muted)">/100</span></div>
+        <div class="kpi-sub">Conformité textuelle</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Score Global</div>
+        <div class="kpi-value">${avgGlobal}<span style="font-size:13px;color:var(--ink-muted)">/100</span></div>
+        <div class="kpi-sub">Panel ${scored.length} maisons</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Quadrant Exemplaire</div>
+        <div class="kpi-value">${compliantCount}<span style="font-size:13px;color:var(--ink-muted)">/${scored.length}</span></div>
+        <div class="kpi-sub">≥ ${THRESHOLD} UX &amp; Wording</div>
+      </div>
+    `;
+
+    // Van Cleef & Arpels spotlight card
+    const vcaIndex = scored.findIndex((d) => d.brand.id === 'vca');
+    if (vcaIndex !== -1) {
+      const vca = scored[vcaIndex];
+      const audit = vca.brand.audits[state.activeLaw];
+      const delta = vca.global - avgGlobal;
+      const deltaStr = delta >= 0 ? `+${delta} pts vs marché` : `${delta} pts vs marché`;
+      document.getElementById('vcaSpotlightCard').innerHTML = `
+        <div class="vca-card-top">
+          <span class="vca-pill">Maison incluse · Focus</span>
+          <span class="vca-rank">Rang #${vcaIndex + 1}/${scored.length} · ${deltaStr}</span>
+        </div>
+        <h3>Van Cleef &amp; Arpels (${reg.countryCode})</h3>
+        <div class="vca-metrics">
+          <div class="vca-metric"><label>UX Visuel</label><strong>${vca.ux}</strong></div>
+          <div class="vca-metric"><label>Wording</label><strong>${vca.wording}</strong></div>
+          <div class="vca-metric"><label>Global</label><strong>${vca.global}</strong></div>
+        </div>
+        <p class="vca-finding">${escapeHtml(audit.keyFinding)}</p>
+        <button type="button" class="btn vca-open-btn" id="btnInspectVca">
+          Ouvrir l'audit Van Cleef &amp; Arpels (${reg.code})
+        </button>
+      `;
+      document.getElementById('btnInspectVca').addEventListener('click', () => openDrawer('vca'));
+    }
+
+    // Active legal criteria list
+    document.getElementById('criteriaLawTag').textContent = `${reg.code} · ${reg.countryCode}`;
+    const list = state.activeCriteriaTab === 'ux' ? reg.uxCriteria : reg.wordingCriteria;
+    document.getElementById('criteriaList').innerHTML = list
+      .map(
+        (c) => `
+        <li class="criteria-item">
+          <div class="criteria-item-top">
+            <strong>${escapeHtml(c.label)}</strong>
+            <span class="criteria-ref">${escapeHtml(c.ref)}</span>
+          </div>
+          <p>${escapeHtml(c.desc)}</p>
+        </li>
+      `
+      )
+      .join('');
+  }
+
+  /* ---------- Render Table of Analyzed Links Below Matrix ---------- */
+  function renderTable() {
+    const reg = REGULATIONS[state.activeLaw];
+    document.getElementById('tableSectionTitle').textContent =
+      `Liens analysés & classement — ${reg.country} (${reg.code})`;
+    document.getElementById('tableSectionSub').textContent =
+      `URLs exactes auditées pour la juridiction ${reg.code} (${reg.language}), CMP détectée et diagnostic conformité.`;
+
+    const q = state.searchQuery.trim().toLowerCase();
+
+    let rows = state.brands.map((brand) => {
+      const scores = getBrandScores(brand, state.activeLaw);
+      const url = brand.urls[state.activeLaw];
+      const audit = brand.audits[state.activeLaw];
+      return { brand, ...scores, url, audit };
+    });
+
+    if (state.activeGroup !== 'ALL') {
+      rows = rows.filter((r) => r.brand.group === state.activeGroup);
+    }
+
+    if (q) {
+      rows = rows.filter(
+        (r) =>
+          r.brand.name.toLowerCase().includes(q) ||
+          r.brand.group.toLowerCase().includes(q) ||
+          r.brand.cmp.toLowerCase().includes(q) ||
+          r.url.toLowerCase().includes(q)
+      );
+    }
+
+    rows.sort((a, b) => {
+      switch (state.sortBy) {
+        case 'ux_desc':
+          return b.ux - a.ux || b.wording - a.wording;
+        case 'wording_desc':
+          return b.wording - a.wording || b.ux - a.ux;
+        case 'name_asc':
+          return a.brand.name.localeCompare(b.brand.name, 'fr');
+        case 'global_desc':
+        default:
+          return b.global - a.global || b.ux - a.ux;
+      }
+    });
+
+    const tbody = document.getElementById('benchmarkTableBody');
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--ink-muted);">Aucune maison ne correspond à votre filtre.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows
+      .map((r, idx) => {
+        const quad = getQuadrantInfo(r.ux, r.wording);
+        const shortUrl = r.url.replace(/^https?:\/\/(www\.)?/, '');
+        return `
+          <tr class="${r.brand.featured ? 'row-featured' : ''}">
+            <td class="rank-num">#${idx + 1}</td>
+            <td>
+              <div class="brand-cell">
+                <span class="brand-avatar" style="background:${r.brand.brandColor}">${escapeHtml(r.brand.monogram)}</span>
+                <div>
+                  <div class="brand-name-main">
+                    ${escapeHtml(r.brand.name)}
+                    ${r.brand.featured ? '<span class="star-badge">Clé</span>' : ''}
+                  </div>
+                  <div class="brand-group-sub">${escapeHtml(r.brand.group)} · ${escapeHtml(r.brand.sector)}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <a class="url-link" href="${escapeHtml(r.url)}" target="_blank" rel="noopener noreferrer" title="Ouvrir ${escapeHtml(r.url)}">
+                <span>${escapeHtml(shortUrl)}</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </td>
+            <td><span class="mono-tag">${escapeHtml(r.brand.cmp)}</span></td>
+            <td class="score-bar-cell">
+              <div class="score-bar-top">${r.ux}</div>
+              <div class="score-track"><div class="score-fill" style="width:${r.ux}%;background:${getBarColor(r.ux)}"></div></div>
+            </td>
+            <td class="score-bar-cell">
+              <div class="score-bar-top">${r.wording}</div>
+              <div class="score-track"><div class="score-fill" style="width:${r.wording}%;background:${getBarColor(r.wording)}"></div></div>
+            </td>
+            <td><span class="global-pill tone-${quad.tone}">${r.global}</span></td>
+            <td><span class="status-badge tone-${quad.tone}">${quad.label}</span></td>
+            <td class="finding-cell">${escapeHtml(r.audit.keyFinding)}</td>
+            <td>
+              <button type="button" class="btn btn-outline audit-row-btn" data-open-brand="${r.brand.id}">
+                Auditer
+              </button>
+            </td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    tbody.querySelectorAll('[data-open-brand]').forEach((btn) => {
+      btn.addEventListener('click', () => openDrawer(btn.dataset.openBrand));
+    });
+  }
+
+  /* ---------- Slide-Over Audit Drawer ---------- */
+  function openDrawer(brandId) {
+    state.drawerBrandId = brandId;
+    document.getElementById('drawerBackdrop').classList.remove('hidden');
+    document.getElementById('auditDrawer').classList.remove('hidden');
+    renderDrawer();
+  }
+
+  function closeDrawer() {
+    state.drawerBrandId = null;
+    document.getElementById('drawerBackdrop').classList.add('hidden');
+    document.getElementById('auditDrawer').classList.add('hidden');
+  }
+
+  function renderDrawer() {
+    if (!state.drawerBrandId) return;
+    const brand = state.brands.find((b) => b.id === state.drawerBrandId);
+    if (!brand) return;
+
+    const lawId = state.activeLaw;
+    const reg = REGULATIONS[lawId];
+    const audit = brand.audits[lawId];
+    const scores = getBrandScores(brand, lawId);
+    const quad = getQuadrantInfo(scores.ux, scores.wording);
+    const url = brand.urls[lawId];
+    const editKey = `${brand.id}_${lawId}`;
+
+    document.getElementById('drawerGroupTag').textContent = brand.group;
+    document.getElementById('drawerCmpTag').textContent = `CMP : ${brand.cmp}`;
+    document.getElementById('drawerEditedBadge').classList.toggle('hidden', !state.editedKeys[editKey]);
+    document.getElementById('drawerBrandTitle').textContent = brand.name;
+
+    const urlLink = document.getElementById('drawerUrlLink');
+    urlLink.textContent = `${reg.flag} ${url} ↗`;
+    urlLink.href = url;
+
+    // Law switcher tabs inside drawer
+    const tabWrap = document.getElementById('drawerLawTabs');
+    tabWrap.innerHTML = LAW_ORDER.map((id) => {
+      const r = REGULATIONS[id];
+      const s = getBrandScores(brand, id);
+      return `
+        <button type="button" class="drawer-law-btn ${id === lawId ? 'active' : ''}" data-drawer-law="${id}">
+          ${r.flag} ${r.code} (${s.global})
+        </button>
+      `;
+    }).join('');
+
+    tabWrap.querySelectorAll('.drawer-law-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeLaw = btn.dataset.drawerLaw;
+        renderAll();
+        renderDrawer();
+      });
+    });
+
+    // Visual banner wireframe
+    const mock = audit.bannerMock;
+    const secClass =
+      mock.visualParity === 'equal'
+        ? 'mock-cta mock-cta-equal'
+        : mock.visualParity === 'slight-bias'
+        ? 'mock-cta mock-cta-outline'
+        : 'mock-cta mock-cta-weak';
+    const parityLabel =
+      mock.visualParity === 'equal'
+        ? 'Parité visuelle respectée'
+        : mock.visualParity === 'slight-bias'
+        ? 'Léger contraste asymétrique'
+        : 'Asymétrie visuelle / friction';
+
+    const renderCriteriaBlock = (type, title, criteriaList, currentValues) => {
+      const total = sum(currentValues);
+      return `
+        <div>
+          <h3 class="audit-group-title">
+            <span>${title}</span>
+            <span class="mono-tag">${total} / 100</span>
+          </h3>
+          ${criteriaList
+            .map((c, idx) => {
+              const val = currentValues[idx];
+              return `
+                <div class="audit-criterion-row">
+                  <div class="audit-criterion-head">
+                    <strong>${escapeHtml(c.label)}</strong>
+                    <span class="criteria-ref">${escapeHtml(c.ref)}</span>
+                  </div>
+                  <p class="audit-criterion-desc">${escapeHtml(c.desc)}</p>
+                  <div class="score-selector" role="group" aria-label="${escapeHtml(c.label)}">
+                    ${SCORE_LEVELS.map((lvl) => {
+                      const isSel = val === lvl.value;
+                      return `
+                        <button
+                          type="button"
+                          class="score-opt ${isSel ? `selected-${lvl.tone}` : ''}"
+                          data-score-type="${type}"
+                          data-score-idx="${idx}"
+                          data-score-val="${lvl.value}"
+                          title="${lvl.label} (${lvl.value}/20)"
+                        >${lvl.short} · ${lvl.label.slice(0, 4)}.</button>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `;
+    };
+
+    const body = document.getElementById('drawerBody');
+    body.innerHTML = `
+      <div class="drawer-score-summary">
+        <div class="drawer-stat">
+          <label>UX Visuel</label>
+          <strong style="color:${getBarColor(scores.ux)}">${scores.ux}/100</strong>
+        </div>
+        <div class="drawer-stat">
+          <label>Wording</label>
+          <strong style="color:${getBarColor(scores.wording)}">${scores.wording}/100</strong>
+        </div>
+        <div class="drawer-stat">
+          <label>Quadrant</label>
+          <strong style="font-size:15px;display:block;margin-top:6px;color:${quad.color}">${quad.label}</strong>
+        </div>
+      </div>
+
+      <div class="banner-preview-box">
+        <div class="banner-preview-bar">
+          <span><strong>Aperçu bannière :</strong> ${escapeHtml(mock.position)}</span>
+          <span class="mono-tag">${parityLabel}</span>
+        </div>
+        <div class="banner-preview-inner">
+          <p class="banner-preview-text">${escapeHtml(mock.text)}</p>
+          <div class="banner-preview-ctas">
+            <span class="mock-cta mock-cta-primary">${escapeHtml(mock.primaryCta)}</span>
+            <span class="${secClass}">${escapeHtml(mock.secondaryCta)}</span>
+            <span class="mock-cta mock-cta-tertiary">${escapeHtml(mock.tertiaryCta)}</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="audit-group-title"><span>Note d'analyse (éditable)</span></h3>
+        <textarea id="drawerNoteInput" class="note-textarea">${escapeHtml(audit.keyFinding)}</textarea>
+      </div>
+
+      ${renderCriteriaBlock('ux', `Conformité Visuelle — UX (${reg.code})`, reg.uxCriteria, audit.ux)}
+      ${renderCriteriaBlock('wording', `Conformité Textuelle — Wording (${reg.code})`, reg.wordingCriteria, audit.wording)}
+    `;
+
+    // Bind interactive score selectors
+    body.querySelectorAll('.score-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const type = btn.dataset.scoreType;
+        const idx = Number(btn.dataset.scoreIdx);
+        const val = Number(btn.dataset.scoreVal);
+        brand.audits[lawId][type][idx] = val;
+        state.editedKeys[editKey] = true;
+        saveState();
+        renderAll();
+        renderDrawer();
+      });
+    });
+
+    // Bind editable diagnostic note
+    const noteEl = document.getElementById('drawerNoteInput');
+    noteEl.addEventListener('change', () => {
+      brand.audits[lawId].keyFinding = noteEl.value.trim();
+      state.editedKeys[editKey] = true;
+      saveState();
+      renderAll();
+    });
+  }
+
+  /* ---------- Modals (Compare 5 Laws / Add Site / Methodology) ---------- */
+  function openModal(title, htmlContent) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalBody').innerHTML = htmlContent;
+    document.getElementById('modalOverlay').classList.remove('hidden');
+  }
+
+  function closeModal() {
+    document.getElementById('modalOverlay').classList.add('hidden');
+  }
+
+  function showCompareModal() {
+    const headerCols = LAW_ORDER.map((id) => `<th>${REGULATIONS[id].flag} ${id}<br/><small style="font-weight:400;color:var(--ink-muted)">${REGULATIONS[id].countryCode}</small></th>`).join('');
+
+    const bodyRows = state.brands
+      .map((b) => {
+        let totalSum = 0;
+        const cells = LAW_ORDER.map((lawId) => {
+          const s = getBrandScores(b, lawId);
+          totalSum += s.global;
+          const q = getQuadrantInfo(s.ux, s.wording);
+          return `
+            <td>
+              <span class="heat-cell tone-${q.tone}" data-jump-brand="${b.id}" data-jump-law="${lawId}" title="Cliquer pour auditer ${escapeHtml(b.name)} (${lawId})">
+                <strong>${s.global}</strong>
+                <small>UX ${s.ux} · W ${s.wording}</small>
+              </span>
+            </td>
+          `;
+        }).join('');
+
+        const avg5 = Math.round(totalSum / LAW_ORDER.length);
+        return `
+          <tr class="${b.featured ? 'row-featured' : ''}">
+            <td>${escapeHtml(b.name)} ${b.featured ? '<span class="star-badge">Clé</span>' : ''}</td>
+            ${cells}
+            <td><strong style="font-family:var(--font-mono);font-size:14px;">${avg5}</strong></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    openModal(
+      'Comparatif Global — Les 10 Maisons sur les 5 Législations',
+      `
+        <p style="margin-top:0;color:var(--ink-secondary);font-size:13px;">
+          Vue consolidée des scores globaux (UX &amp; Wording) par pays. Cliquez sur une cellule pour ouvrir l'audit détaillé de la maison dans la juridiction correspondante.
+        </p>
+        <div class="table-wrapper">
+          <table class="heatmap-table">
+            <thead>
+              <tr>
+                <th>Maison</th>
+                ${headerCols}
+                <th>Moy. 5 lois</th>
+              </tr>
+            </thead>
+            <tbody>${bodyRows}</tbody>
+          </table>
+        </div>
+      `
+    );
+
+    document.querySelectorAll('[data-jump-brand]').forEach((cell) => {
+      cell.addEventListener('click', () => {
+        state.activeLaw = cell.dataset.jumpLaw;
+        closeModal();
+        renderAll();
+        openDrawer(cell.dataset.jumpBrand);
+      });
+    });
+  }
+
+  function showAddBrandModal() {
+    openModal(
+      'Ajouter une marque / un site au benchmark',
+      `
+        <form id="addBrandForm">
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="fName">Nom de la Maison *</label>
+              <input id="fName" required placeholder="ex. Burberry" />
+            </div>
+            <div class="form-field">
+              <label for="fGroup">Groupe</label>
+              <select id="fGroup">
+                <option value="Indépendant">Indépendant</option>
+                <option value="LVMH">LVMH</option>
+                <option value="Richemont">Richemont</option>
+                <option value="Kering">Kering</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="fCmp">CMP détectée</label>
+              <input id="fCmp" value="OneTrust" placeholder="OneTrust, Didomi, Cookiebot..." />
+            </div>
+            <div class="form-field">
+              <label for="fSector">Secteur</label>
+              <input id="fSector" value="Mode & Luxe" />
+            </div>
+            <div class="form-field full">
+              <label for="fUrlGDPR">🇫🇷 URL France (GDPR) *</label>
+              <input id="fUrlGDPR" type="url" required placeholder="https://fr.burberry.com/" />
+            </div>
+            <div class="form-field">
+              <label for="fUrlCPRA">🇺🇸 URL USA (CPRA)</label>
+              <input id="fUrlCPRA" type="url" placeholder="https://us.burberry.com/" />
+            </div>
+            <div class="form-field">
+              <label for="fUrlAPPI">🇯🇵 URL Japon (APPI)</label>
+              <input id="fUrlAPPI" type="url" placeholder="https://jp.burberry.com/" />
+            </div>
+            <div class="form-field">
+              <label for="fUrlPIPA">🇰🇷 URL Corée du Sud (PIPA)</label>
+              <input id="fUrlPIPA" type="url" placeholder="https://kr.burberry.com/" />
+            </div>
+            <div class="form-field">
+              <label for="fUrlLGPD">🇧🇷 URL Brésil (LGPD)</label>
+              <input id="fUrlLGPD" type="url" placeholder="https://br.burberry.com/" />
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" id="btnCancelAdd">Annuler</button>
+            <button type="submit" class="btn btn-primary">Ajouter et auditer</button>
+          </div>
+        </form>
+      `
+    );
+
+    document.getElementById('btnCancelAdd').addEventListener('click', closeModal);
+    document.getElementById('addBrandForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = document.getElementById('fName').value.trim();
+      const group = document.getElementById('fGroup').value;
+      const cmp = document.getElementById('fCmp').value.trim() || 'Inconnue';
+      const sector = document.getElementById('fSector').value.trim() || 'Luxe';
+      const frUrl = document.getElementById('fUrlGDPR').value.trim();
+
+      const monogram = name
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 3);
+
+      const id = 'custom_' + Date.now();
+      const urls = {
+        GDPR: frUrl,
+        CPRA: document.getElementById('fUrlCPRA').value.trim() || frUrl,
+        APPI: document.getElementById('fUrlAPPI').value.trim() || frUrl,
+        PIPA: document.getElementById('fUrlPIPA').value.trim() || frUrl,
+        LGPD: document.getElementById('fUrlLGPD').value.trim() || frUrl
+      };
+
+      const defaultAudit = () => ({
+        ux: [10, 10, 10, 10, 10],
+        wording: [10, 10, 10, 10, 10],
+        keyFinding: 'Audit initialisé (50/50) — cliquez sur les critères ci-dessous pour noter ce site.',
+        bannerMock: {
+          position: 'Bandeau personnalisé',
+          text: `${name} utilise des cookies. Ajustez la grille d'audit après inspection locale.`,
+          primaryCta: 'Accepter',
+          secondaryCta: 'Refuser',
+          tertiaryCta: 'Paramètres',
+          visualParity: 'slight-bias'
+        }
+      });
+
+      const newBrand = {
+        id,
+        name,
+        shortName: name,
+        monogram,
+        group,
+        sector,
+        featured: false,
+        cmp,
+        brandColor: '#5B6C8F',
+        urls,
+        audits: {
+          GDPR: defaultAudit(),
+          CPRA: defaultAudit(),
+          APPI: defaultAudit(),
+          PIPA: defaultAudit(),
+          LGPD: defaultAudit()
+        }
+      };
+
+      state.brands.push(newBrand);
+      saveState();
+      closeModal();
+      renderAll();
+      openDrawer(id);
+    });
+  }
+
+  function showMethodologyModal() {
+    openModal(
+      'Méthodologie, Textes de Lois 2024–2026 & Protocole Geo-IP',
+      `
+        <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:var(--ink-secondary);line-height:1.6;">
+          <p style="margin:0;">
+            <strong>1. Double axe de notation (0 à 100 par axe) :</strong><br/>
+            Chaque bannière est évaluée sur <strong>5 critères UX (conformité visuelle)</strong> et <strong>5 critères Wording (conformité textuelle)</strong> spécifiquement dérivés des textes en vigueur dans le pays cible. Chaque critère est noté sur 5 paliers (<code>0</code> Non conforme · <code>5</code> Faible · <code>10</code> Partiel · <code>15</code> Bon · <code>20</code> Exemplaire), pour un total exact de 100 points par axe. Le seuil du quadrant <strong>Exemplaire</strong> est fixé à <strong>≥ 65/100</strong> sur les deux axes.
+          </p>
+          <p style="margin:0;">
+            <strong>2. Référentiels juridiques intégrés (dernières versions 2024–2026) :</strong>
+          </p>
+          <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;">
+            <li><strong>GDPR (France / UE)</strong> — RGPD Art. 5 &amp; 7, Loi Informatique &amp; Libertés Art. 82, Lignes directrices CNIL et rapport EDPB Cookie Banner Taskforce sur les dark patterns.</li>
+            <li><strong>CPRA (États-Unis / Californie)</strong> — CCPA amendé par CPRA (§1798.135, Regs §7004 &amp; §7025), <em>CPPA Enforcement Advisory 2024-02</em> (Symmetry in Choice) et obligation de respect du signal navigateur <strong>Global Privacy Control (GPC)</strong>.</li>
+            <li><strong>APPI (Japon)</strong> — <em>Act on the Protection of Personal Information</em> Art. 26-2/31 sur les <em>Personally Referable Information</em> (PRI) + <em>Telecommunications Business Act</em> (TBA Art. 27-12, 外部送信規律).</li>
+            <li><strong>PIPA (Corée du Sud)</strong> — Directive PIPC de janvier 2024 sur les données comportementales (행태정보) et <strong>amendement PIPA entré en vigueur le 11 septembre 2026</strong> portant les sanctions jusqu'à 10 % du CA annuel.</li>
+            <li><strong>LGPD (Brésil — parfois notée « LGPR »)</strong> — <em>Lei nº 13.709/2018</em> (Art. 6, 8 &amp; 9) et <em>Guia Orientativo sobre Cookies</em> de l'ANPD (parité « Rejeitar Tudo » au 1er niveau, portugais natif, interdiction du consentement implicite).</li>
+          </ul>
+          <p style="margin:0;padding:12px 14px;background:var(--gold-soft);border:1px solid rgba(181,148,91,0.45);border-radius:8px;color:var(--ink);">
+            <strong>3. Vérification terrain &amp; Geo-IP :</strong><br/>
+            Les CMP entreprise déployées par les maisons de luxe (OneTrust, Didomi) combinent l'URL locale et la <strong>géolocalisation IP</strong> pour servir la bannière adaptée au pays. Le jeu de données préchargé constitue un benchmark de référence calibré par pays et par CMP ; pour vos audits live, connectez un VPN dans le pays cible (Paris, Los Angeles, Tokyo, Séoul, São Paulo), ouvrez les liens listés sous la matrice en navigation privée, et mettez à jour chaque critère directement dans le tiroir d'audit (sauvegarde locale automatique + export CSV).
+          </p>
+        </div>
+      `
+    );
+  }
+
+  /* ---------- Export CSV ---------- */
+  function exportCurrentLawCsv() {
+    const reg = REGULATIONS[state.activeLaw];
+    const headers = [
+      'Legislation',
+      'Pays',
+      'Maison',
+      'Groupe',
+      'Secteur',
+      'URL Analysee',
+      'CMP',
+      'Score UX (/100)',
+      'Score Wording (/100)',
+      'Score Global (/100)',
+      'Quadrant',
+      'Diagnostic Cle'
+    ];
+
+    const lines = [headers.join(';')];
+    state.brands.forEach((b) => {
+      const s = getBrandScores(b, state.activeLaw);
+      const q = getQuadrantInfo(s.ux, s.wording);
+      const row = [
+        reg.code,
+        reg.country,
+        b.name,
+        b.group,
+        b.sector,
+        b.urls[state.activeLaw],
+        b.cmp,
+        s.ux,
+        s.wording,
+        s.global,
+        q.label,
+        b.audits[state.activeLaw].keyFinding
+      ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
+      lines.push(row.join(';'));
+    });
+
+    const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `benchmark-cmp-luxe-${reg.code.toLowerCase()}-${reg.countryCode.toLowerCase()}.csv`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
+  /* ---------- Update Filter Counts ---------- */
+  function updateGroupChipCounts() {
+    const counts = { ALL: state.brands.length };
+    state.brands.forEach((b) => {
+      counts[b.group] = (counts[b.group] || 0) + 1;
+    });
+    document.querySelectorAll('#groupFilters .filter-chip').forEach((chip) => {
+      const g = chip.dataset.group;
+      const baseLabel = g === 'ALL' ? 'Tous' : g === 'Indépendant' ? 'Indépendants' : g;
+      chip.textContent = `${baseLabel} (${counts[g] || 0})`;
+      chip.classList.toggle('active', state.activeGroup === g);
+    });
+  }
+
+  /* ---------- Master Render ---------- */
+  function renderAll() {
+    renderLawSwitcher();
+    renderLegalContext();
+    updateGroupChipCounts();
+    renderMatrix();
+    renderSidePanel();
+    renderTable();
+    updateResetButtonVisibility();
+  }
+
+  /* ---------- Global Event Listeners ---------- */
+  function bindEvents() {
+    // Group filters
+    document.querySelectorAll('#groupFilters .filter-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        state.activeGroup = chip.dataset.group;
+        renderAll();
+      });
+    });
+
+    // Criteria reference tabs
+    document.querySelectorAll('[data-criteria-tab]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        state.activeCriteriaTab = tab.dataset.criteriaTab;
+        document.querySelectorAll('[data-criteria-tab]').forEach((t) =>
+          t.classList.toggle('active', t === tab)
+        );
+        renderSidePanel();
+      });
+    });
+
+    // Spotlight VCA toggle
+    const btnVca = document.getElementById('btnSpotlightVca');
+    btnVca.addEventListener('click', () => {
+      state.spotlightVca = !state.spotlightVca;
+      btnVca.classList.toggle('active', state.spotlightVca);
+      btnVca.setAttribute('aria-pressed', String(state.spotlightVca));
+      renderMatrix();
+    });
+
+    // Reset edits
+    document.getElementById('btnResetEdits').addEventListener('click', () => {
+      if (!confirm('Réinitialiser tous les scores modifiés et les sites ajoutés aux valeurs initiales ?')) return;
+      localStorage.removeItem(STORAGE_KEY);
+      state.brands = cloneData(window.CMP_BRANDS);
+      state.editedKeys = {};
+      renderAll();
+      if (state.drawerBrandId) renderDrawer();
+    });
+
+    // Search & Sort
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderTable();
+    });
+    document.getElementById('sortSelect').addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderTable();
+    });
+
+    // Drawer close
+    document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+    document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
+
+    // Top bar actions
+    document.getElementById('btnCompareAll').addEventListener('click', showCompareModal);
+    document.getElementById('btnAddBrand').addEventListener('click', showAddBrandModal);
+    document.getElementById('btnExportCsv').addEventListener('click', exportCurrentLawCsv);
+    document.getElementById('btnMethodology').addEventListener('click', showMethodologyModal);
+
+    // Modal close
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
+    document.getElementById('modalOverlay').addEventListener('click', (e) => {
+      if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    // Escape key closes drawer or modal
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal();
+        closeDrawer();
+      }
+    });
+  }
+
+  // Boot
+  bindEvents();
+  renderAll();
+})();

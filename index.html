@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Auditor — Benchmark CMP UX &amp; Wording (Luxe)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Top Editorial Header -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand-lockup">
+        <div class="brand-emblem" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="4" stroke="currentColor" stroke-width="1.4" />
+            <line x1="14" y1="2" x2="14" y2="26" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2" opacity="0.55" />
+            <line x1="2" y1="14" x2="26" y2="14" stroke="currentColor" stroke-width="1" stroke-dasharray="2 2" opacity="0.55" />
+            <circle cx="20" cy="8" r="3.2" fill="#B5945B" />
+            <circle cx="9.5" cy="18.5" r="2.2" fill="currentColor" opacity="0.7" />
+          </svg>
+        </div>
+        <div>
+          <p class="eyebrow">Privacy Auditor · Benchmark CMP E-Commerce Luxe</p>
+          <h1 class="site-title">Matrice UX &amp; Wording des Bannières Cookies</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btnCompareAll" class="btn btn-ghost" title="Comparer les 10 maisons sur les 5 législations">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+          Vue 5 Lois
+        </button>
+        <button type="button" id="btnAddBrand" class="btn btn-ghost" title="Ajouter un site à auditer">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Ajouter un site
+        </button>
+        <button type="button" id="btnExportCsv" class="btn btn-outline" title="Exporter le benchmark actif en CSV">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Exporter CSV
+        </button>
+        <button type="button" id="btnMethodology" class="btn btn-primary">
+          Méthodologie
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Jurisdiction Switcher Bar ABOVE the Matrix -->
+    <section class="switcher-section" aria-label="Sélection de la législation">
+      <div class="section-header-row">
+        <div>
+          <h2 class="section-label">Sélectionner une législation &amp; son marché associé</h2>
+          <p class="section-sub">Chaque matrice évalue exclusivement la version locale du site correspondant au pays de la réglementation.</p>
+        </div>
+        <div class="vca-spotlight-toggle">
+          <button type="button" id="btnSpotlightVca" class="pill-toggle active" aria-pressed="true">
+            <span class="gold-dot"></span>
+            Focus Van Cleef &amp; Arpels
+          </button>
+          <button type="button" id="btnResetEdits" class="pill-toggle hidden" title="Réinitialiser vos modifications locales">
+            Réinitialiser audits
+          </button>
+        </div>
+      </div>
+
+      <div id="lawSwitcher" class="law-switcher" role="tablist" aria-label="Législations CMP">
+        <!-- Populated dynamically by app.js -->
+      </div>
+    </section>
+
+    <!-- Active Legal Framework Banner -->
+    <section id="legalContextCard" class="legal-context-card" aria-live="polite">
+      <!-- Populated dynamically by app.js -->
+    </section>
+
+    <!-- Primary Benchmark Matrix + Side KPIs -->
+    <section class="matrix-layout">
+      <div class="matrix-card">
+        <div class="matrix-card-header">
+          <div>
+            <div class="matrix-title-line">
+              <h2 id="matrixTitle" class="card-title">Matrice de Conformité — GDPR (France)</h2>
+              <span id="matrixCountryBadge" class="country-badge">🇫🇷 France · FR</span>
+            </div>
+            <p class="matrix-subtitle">
+              Axe horizontal : <strong>Wording (conformité textuelle)</strong> · Axe vertical : <strong>UX (conformité visuelle)</strong> · Cliquez sur une maison pour ouvrir son audit critère par critère.
+            </p>
+          </div>
+
+          <div class="filter-bar" id="groupFilters" role="group" aria-label="Filtrer par groupe luxe">
+            <button type="button" class="filter-chip active" data-group="ALL">Tous (10)</button>
+            <button type="button" class="filter-chip" data-group="Richemont">Richemont</button>
+            <button type="button" class="filter-chip" data-group="LVMH">LVMH</button>
+            <button type="button" class="filter-chip" data-group="Kering">Kering</button>
+            <button type="button" class="filter-chip" data-group="Indépendant">Indépendants</button>
+          </div>
+        </div>
+
+        <div class="matrix-stage">
+          <svg id="matrixSvg" class="matrix-svg" viewBox="0 0 820 520" role="img" aria-label="Matrice UX et Wording des bannières cookies"></svg>
+          <div id="matrixTooltip" class="matrix-tooltip hidden" role="tooltip"></div>
+        </div>
+
+        <div class="matrix-legend">
+          <div class="legend-items">
+            <span class="legend-item"><span class="swatch swatch-vca"></span>Van Cleef &amp; Arpels (Maison clé)</span>
+            <span class="legend-item"><span class="swatch swatch-good"></span>Exemplaire (≥ 65 UX &amp; Wording)</span>
+            <span class="legend-item"><span class="swatch swatch-warn"></span>Asymétrique (UX ou Wording &lt; 65)</span>
+            <span class="legend-item"><span class="swatch swatch-risk"></span>Risque élevé (&lt; 65 UX &amp; Wording)</span>
+            <span class="legend-item"><span class="swatch-line"></span>Moyenne du panel</span>
+          </div>
+          <span class="legend-hint">Astuce : cliquez sur un point pour éditer la grille d'audit en direct.</span>
+        </div>
+      </div>
+
+      <!-- Right Column: KPIs & Legal Criteria Accordion -->
+      <aside class="side-panel">
+        <div id="kpiGrid" class="kpi-grid">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <div class="vca-card" id="vcaSpotlightCard">
+          <!-- Populated dynamically by app.js -->
+        </div>
+
+        <div class="criteria-card">
+          <div class="criteria-card-head">
+            <h3>Grille Légale Active</h3>
+            <span id="criteriaLawTag" class="mono-tag">GDPR · 2026</span>
+          </div>
+          <div class="criteria-tabs">
+            <button type="button" class="mini-tab active" data-criteria-tab="ux">5 Critères UX</button>
+            <button type="button" class="mini-tab" data-criteria-tab="wording">5 Critères Wording</button>
+          </div>
+          <ul id="criteriaList" class="criteria-list">
+            <!-- Populated dynamically by app.js -->
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Analyzed Links & Detailed Country Table BELOW the Matrix -->
+    <section class="table-section" aria-label="Liens et sites analysés">
+      <div class="table-header-row">
+        <div>
+          <h2 id="tableSectionTitle" class="card-title">Liens analysés &amp; classement — France (GDPR)</h2>
+          <p id="tableSectionSub" class="table-sub">URLs exactes auditées pour la juridiction sélectionnée, CMP détectée et écart prioritaire.</p>
+        </div>
+        <div class="table-controls">
+          <label class="search-box">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="searchInput" placeholder="Filtrer une maison, CMP ou URL..." />
+          </label>
+          <select id="sortSelect" class="sort-select" aria-label="Trier le tableau">
+            <option value="global_desc">Score global (décroissant)</option>
+            <option value="ux_desc">Score UX (décroissant)</option>
+            <option value="wording_desc">Score Wording (décroissant)</option>
+            <option value="name_asc">Nom (A → Z)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="benchmark-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Maison</th>
+              <th>Lien analysé (Pays actif)</th>
+              <th>CMP</th>
+              <th>UX / 100</th>
+              <th>Wording / 100</th>
+              <th>Global</th>
+              <th>Quadrant</th>
+              <th>Diagnostic clé</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="benchmarkTableBody">
+            <!-- Populated dynamically by app.js -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        <strong>Privacy Auditor</strong> · Référentiels 2024–2026 : GDPR (CNIL/EDPB), CPRA (CPPA Adv. 2024-02), APPI &amp; TBA (PPC/MIC Japon), PIPA (PIPC &amp; amendement sept. 2026 Corée), LGPD (ANPD Brésil, parfois abrégée LGPR).
+      </p>
+      <p class="footer-note">
+        Note Geo-IP : les CMP entreprise (OneTrust, Didomi) adaptant leur bandeau à la localisation IP, utilisez un VPN dans le pays cible pour vos vérifications terrain et mettez à jour chaque critère directement dans le tiroir d'audit.
+      </p>
+    </div>
+  </footer>
+
+  <!-- Slide-Over Brand Audit Drawer -->
+  <div id="drawerBackdrop" class="drawer-backdrop hidden" aria-hidden="true"></div>
+  <aside id="auditDrawer" class="audit-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawerBrandTitle">
+    <div class="drawer-header">
+      <div>
+        <div class="drawer-meta-row">
+          <span id="drawerGroupTag" class="mono-tag">Richemont</span>
+          <span id="drawerCmpTag" class="mono-tag">OneTrust</span>
+          <span id="drawerEditedBadge" class="edited-badge hidden">Modifié localement</span>
+        </div>
+        <h2 id="drawerBrandTitle" class="drawer-title">Van Cleef &amp; Arpels</h2>
+        <a id="drawerUrlLink" class="drawer-url" href="#" target="_blank" rel="noopener noreferrer"></a>
+      </div>
+      <button type="button" id="btnCloseDrawer" class="icon-btn" aria-label="Fermer le panneau d'audit">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-law-strip" id="drawerLawTabs">
+      <!-- Switch law directly inside drawer -->
+    </div>
+
+    <div class="drawer-body" id="drawerBody">
+      <!-- Populated dynamically by app.js -->
+    </div>
+  </aside>
+
+  <!-- Modal: Compare All 5 Laws (Heatmap) -->
+  <div id="modalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-dialog" id="modalDialog">
+      <div class="modal-header">
+        <h2 id="modalTitle" class="card-title">Comparatif Multi-Juridictions</h2>
+        <button type="button" id="btnCloseModal" class="icon-btn" aria-label="Fermer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Scripts (works both via local server and direct file:// open) -->
+  <script src="data/regulations.js"></script>
+  <script src="data/brands.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
