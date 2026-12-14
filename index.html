@@ -6,9 +6,6 @@
   <meta name="robots" content="noindex, nofollow, noarchive, nosnippet" />
   <meta name="googlebot" content="noindex, nofollow" />
   <title>Privacy Auditor — Benchmark CMP UX &amp; Wording (Luxe)</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -86,37 +83,37 @@
         <div class="matrix-card-header">
           <div>
             <div class="matrix-title-line">
-              <h2 id="matrixTitle" class="card-title">Matrice de Conformité — GDPR (France)</h2>
-              <span id="matrixCountryBadge" class="country-badge">🇫🇷 France · FR</span>
+              <h2 id="matrixTitle" class="card-title">Compliance Matrix — GDPR (France / EU)</h2>
+              <span id="matrixCountryBadge" class="country-badge">🇫🇷 France (EU) · FR</span>
             </div>
             <p class="matrix-subtitle">
-              Axe horizontal : <strong>Wording (conformité textuelle)</strong> · Axe vertical : <strong>UX (conformité visuelle)</strong> · Cliquez sur une maison pour ouvrir son audit critère par critère.
+              Horizontal axis: <strong>Wording (textual compliance)</strong> · Vertical axis: <strong>UX (visual compliance)</strong> · Click any Maison to inspect its criterion-by-criterion audit.
             </p>
           </div>
 
-          <div class="filter-bar" id="groupFilters" role="group" aria-label="Filtrer par groupe luxe">
-            <button type="button" class="filter-chip active" data-group="ALL">Tous (10)</button>
+          <div class="filter-bar" id="groupFilters" role="group" aria-label="Filter by luxury group">
+            <button type="button" class="filter-chip active" data-group="ALL">All (10)</button>
             <button type="button" class="filter-chip" data-group="Richemont">Richemont</button>
             <button type="button" class="filter-chip" data-group="LVMH">LVMH</button>
             <button type="button" class="filter-chip" data-group="Kering">Kering</button>
-            <button type="button" class="filter-chip" data-group="Indépendant">Indépendants</button>
+            <button type="button" class="filter-chip" data-group="Indépendant">Independent</button>
           </div>
         </div>
 
         <div class="matrix-stage">
-          <svg id="matrixSvg" class="matrix-svg" viewBox="0 0 820 520" role="img" aria-label="Matrice UX et Wording des bannières cookies"></svg>
+          <svg id="matrixSvg" class="matrix-svg" viewBox="0 0 820 520" role="img" aria-label="Cookie Banner UX & Wording Compliance Matrix"></svg>
           <div id="matrixTooltip" class="matrix-tooltip hidden" role="tooltip"></div>
         </div>
 
         <div class="matrix-legend">
           <div class="legend-items">
-            <span class="legend-item"><span class="swatch swatch-vca"></span>Van Cleef &amp; Arpels (Maison clé)</span>
-            <span class="legend-item"><span class="swatch swatch-good"></span>Exemplaire (≥ 65 UX &amp; Wording)</span>
-            <span class="legend-item"><span class="swatch swatch-warn"></span>Asymétrique (UX ou Wording &lt; 65)</span>
-            <span class="legend-item"><span class="swatch swatch-risk"></span>Risque élevé (&lt; 65 UX &amp; Wording)</span>
-            <span class="legend-item"><span class="swatch-line"></span>Moyenne du panel</span>
+            <span class="legend-item"><span class="swatch swatch-vca"></span>Van Cleef &amp; Arpels (Key Maison)</span>
+            <span class="legend-item"><span class="swatch swatch-good"></span>Exemplary (≥ 65 UX &amp; Wording)</span>
+            <span class="legend-item"><span class="swatch swatch-warn"></span>Asymmetric (UX or Wording &lt; 65)</span>
+            <span class="legend-item"><span class="swatch swatch-risk"></span>High Risk (&lt; 65 UX &amp; Wording)</span>
+            <span class="legend-item"><span class="swatch-line"></span>Panel Average</span>
           </div>
-          <span class="legend-hint">Astuce : cliquez sur un point pour éditer la grille d'audit en direct.</span>
+          <span class="legend-hint">Tip: click any node to edit the compliance audit live.</span>
         </div>
       </div>
 

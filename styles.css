@@ -3,19 +3,19 @@
    ========================================================================== */
 
 :root {
-  --bg: #F8F6F1;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-subtle: #F3EFE7;
-  --border: #E5DFD3;
-  --border-strong: #CFC6B4;
+  --surface-subtle: #F7F7F7;
+  --border: #E6E6E6;
+  --border-strong: #CCCCCC;
 
   --ink: #161513;
-  --ink-secondary: #534F47;
-  --ink-muted: #7C766B;
+  --ink-secondary: #4D4D4D;
+  --ink-muted: #767676;
 
   --gold: #B5945B;
   --gold-dark: #8C6E3A;
-  --gold-soft: #F7F1E3;
+  --gold-soft: #FAF6EE;
 
   --success: #1A6B4F;
   --success-bg: #EAF5F0;
@@ -24,9 +24,9 @@
   --danger: #B42318;
   --danger-bg: #FDECEB;
 
-  --font-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: 'Century Gothic', CenturyGothic, AppleGothic, 'Futura', sans-serif;
+  --font-sans: 'Century Gothic', CenturyGothic, AppleGothic, 'Futura', sans-serif;
+  --font-mono: 'Century Gothic', CenturyGothic, AppleGothic, 'Futura', sans-serif;
 
   --radius-sm: 6px;
   --radius-md: 10px;
@@ -43,9 +43,10 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  background: #FFFFFF;
   color: var(--ink);
   font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -514,7 +515,7 @@ a {
 .matrix-stage {
   position: relative;
   width: 100%;
-  background: #FCFBF8;
+  background: #FFFFFF;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   overflow: hidden;
@@ -857,7 +858,7 @@ a {
 .criteria-item {
   padding: 8px 10px;
   border-radius: 7px;
-  background: #FAF8F4;
+  background: #FFFFFF;
   border: 1px solid var(--border);
 }
 
@@ -983,15 +984,15 @@ a {
 }
 
 .benchmark-table tbody tr:hover {
-  background: #FAF8F4;
+  background: #F9F9F9;
 }
 
 .benchmark-table tbody tr.row-featured {
-  background: #FDF9F0;
+  background: #FBF8F1;
 }
 
 .benchmark-table tbody tr.row-featured:hover {
-  background: #F9F2E2;
+  background: #F7F1E3;
 }
 
 .rank-num {
@@ -1263,7 +1264,7 @@ a {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: #FAF9F6;
+  background: #FFFFFF;
 }
 
 .banner-preview-bar {

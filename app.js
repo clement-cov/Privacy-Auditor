@@ -209,16 +209,20 @@
     `;
   }
 
-  /* ---------- Render SVG 2D Matrix ---------- */
+  /* ---------- Render SVG 2D Matrix (English, White BG, Century Gothic) ---------- */
   function renderMatrix() {
     const reg = REGULATIONS[state.activeLaw];
-    document.getElementById('matrixTitle').textContent = `Matrice de Conformité — ${reg.code} (${reg.country})`;
-    document.getElementById('matrixCountryBadge').textContent = `${reg.flag} ${reg.country} · ${reg.countryCode}`;
+    const countryEn = reg.countryEn || reg.country;
+    const FONT = "'Century Gothic', CenturyGothic, AppleGothic, sans-serif";
+    const findingsEnMap = window.CMP_FINDINGS_EN || {};
+
+    document.getElementById('matrixTitle').textContent = `Compliance Matrix — ${reg.code} (${countryEn})`;
+    document.getElementById('matrixCountryBadge').textContent = `${reg.flag} ${countryEn} · ${reg.countryCode}`;
 
     const svg = document.getElementById('matrixSvg');
     const W = 820;
     const H = 520;
-    const pad = { top: 34, right: 44, bottom: 56, left: 66 };
+    const pad = { top: 36, right: 48, bottom: 56, left: 68 };
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
@@ -270,7 +274,7 @@
         { dx: -16, dy: 20, anchor: 'end' }
       ];
 
-      const estW = p.brand.shortName.length * 6.5 + 8;
+      const estW = p.brand.shortName.length * 7 + 8;
       const estH = 16;
 
       let chosen = candidates[0];
@@ -282,7 +286,6 @@
         const boxTop = ly - 11;
         const boxBottom = boxTop + estH;
 
-        // Stay inside plot bounds
         if (boxLeft < pad.left + 2 || boxRight > W - pad.right + 16 || boxTop < pad.top + 2 || boxBottom > pad.top + plotH - 2) {
           continue;
         }
@@ -313,6 +316,9 @@
       p.labelPos = { x: lx, y: ly, anchor: chosen.anchor };
     });
 
+    // Pure white canvas backdrop
+    const bgSvg = `<rect x="0" y="0" width="${W}" height="${H}" fill="#FFFFFF" />`;
+
     // Grid ticks
     const ticks = [0, 20, 40, 60, 80, 100];
     const gridLinesSvg = ticks
@@ -320,34 +326,34 @@
         const gx = xScale(t);
         const gy = yScale(t);
         return `
-          <line x1="${gx}" y1="${pad.top}" x2="${gx}" y2="${pad.top + plotH}" stroke="#E8E2D6" stroke-width="1" />
-          <line x1="${pad.left}" y1="${gy}" x2="${pad.left + plotW}" y2="${gy}" stroke="#E8E2D6" stroke-width="1" />
-          <text x="${gx}" y="${pad.top + plotH + 20}" text-anchor="middle" fill="#7C766B" font-family="JetBrains Mono, monospace" font-size="11">${t}</text>
-          <text x="${pad.left - 12}" y="${gy + 4}" text-anchor="end" fill="#7C766B" font-family="JetBrains Mono, monospace" font-size="11">${t}</text>
+          <line x1="${gx}" y1="${pad.top}" x2="${gx}" y2="${pad.top + plotH}" stroke="#ECECEC" stroke-width="1" />
+          <line x1="${pad.left}" y1="${gy}" x2="${pad.left + plotW}" y2="${gy}" stroke="#ECECEC" stroke-width="1" />
+          <text x="${gx}" y="${pad.top + plotH + 20}" text-anchor="middle" fill="#6E6E6E" font-family="${FONT}" font-size="11">${t}</text>
+          <text x="${pad.left - 12}" y="${gy + 4}" text-anchor="end" fill="#6E6E6E" font-family="${FONT}" font-size="11">${t}</text>
         `;
       })
       .join('');
 
-    // Quadrant backgrounds
+    // Quadrant backgrounds (subtle translucent tints over pure white)
     const quadrantsSvg = `
       <!-- Top-Right: Exemplary -->
-      <rect x="${tx}" y="${pad.top}" width="${pad.left + plotW - tx}" height="${ty - pad.top}" fill="#EAF5F0" fill-opacity="0.62" />
-      <!-- Top-Left: UX OK, Wording weak -->
-      <rect x="${pad.left}" y="${pad.top}" width="${tx - pad.left}" height="${ty - pad.top}" fill="#FDF4E6" fill-opacity="0.52" />
-      <!-- Bottom-Right: Wording OK, UX Dark Patterns -->
-      <rect x="${tx}" y="${ty}" width="${pad.left + plotW - tx}" height="${pad.top + plotH - ty}" fill="#FDF4E6" fill-opacity="0.52" />
-      <!-- Bottom-Left: High Risk -->
-      <rect x="${pad.left}" y="${ty}" width="${tx - pad.left}" height="${pad.top + plotH - ty}" fill="#FDECEB" fill-opacity="0.58" />
+      <rect x="${tx}" y="${pad.top}" width="${pad.left + plotW - tx}" height="${ty - pad.top}" fill="#EAF5F0" fill-opacity="0.52" />
+      <!-- Top-Left: Clean UX, Weak Wording -->
+      <rect x="${pad.left}" y="${pad.top}" width="${tx - pad.left}" height="${ty - pad.top}" fill="#FDF4E6" fill-opacity="0.45" />
+      <!-- Bottom-Right: Solid Wording, UX Dark Patterns -->
+      <rect x="${tx}" y="${ty}" width="${pad.left + plotW - tx}" height="${pad.top + plotH - ty}" fill="#FDF4E6" fill-opacity="0.45" />
+      <!-- Bottom-Left: High Regulatory Risk -->
+      <rect x="${pad.left}" y="${ty}" width="${tx - pad.left}" height="${pad.top + plotH - ty}" fill="#FDECEB" fill-opacity="0.48" />
 
       <!-- Quadrant threshold lines (65 / 65) -->
-      <line x1="${tx}" y1="${pad.top}" x2="${tx}" y2="${pad.top + plotH}" stroke="#B8AFA0" stroke-width="1.2" />
-      <line x1="${pad.left}" y1="${ty}" x2="${pad.left + plotW}" y2="${ty}" stroke="#B8AFA0" stroke-width="1.2" />
+      <line x1="${tx}" y1="${pad.top}" x2="${tx}" y2="${pad.top + plotH}" stroke="#BDBDBD" stroke-width="1.2" />
+      <line x1="${pad.left}" y1="${ty}" x2="${pad.left + plotW}" y2="${ty}" stroke="#BDBDBD" stroke-width="1.2" />
 
-      <!-- Quadrant Labels -->
-      <text x="${pad.left + plotW - 10}" y="${pad.top + 18}" text-anchor="end" fill="#1A6B4F" font-size="10.5" font-weight="700" letter-spacing="0.06em">EXEMPLAIRE · CONFORME</text>
-      <text x="${pad.left + 10}" y="${pad.top + 18}" text-anchor="start" fill="#9A5B0A" font-size="10.5" font-weight="700" letter-spacing="0.06em">UX PROPRE · WORDING LACUNAIRE</text>
-      <text x="${pad.left + plotW - 10}" y="${pad.top + plotH - 10}" text-anchor="end" fill="#9A5B0A" font-size="10.5" font-weight="700" letter-spacing="0.06em">WORDING SOLIDE · DARK PATTERNS UX</text>
-      <text x="${pad.left + 10}" y="${pad.top + plotH - 10}" text-anchor="start" fill="#B42318" font-size="10.5" font-weight="700" letter-spacing="0.06em">RISQUE RÉGLEMENTAIRE ÉLEVÉ</text>
+      <!-- Quadrant Labels (English) -->
+      <text x="${pad.left + plotW - 10}" y="${pad.top + 18}" text-anchor="end" fill="#1A6B4F" font-family="${FONT}" font-size="10.5" font-weight="700" letter-spacing="0.06em">EXEMPLARY · COMPLIANT</text>
+      <text x="${pad.left + 10}" y="${pad.top + 18}" text-anchor="start" fill="#9A5B0A" font-family="${FONT}" font-size="10.5" font-weight="700" letter-spacing="0.06em">CLEAN UX · WEAK WORDING</text>
+      <text x="${pad.left + plotW - 10}" y="${pad.top + plotH - 10}" text-anchor="end" fill="#9A5B0A" font-family="${FONT}" font-size="10.5" font-weight="700" letter-spacing="0.06em">SOLID WORDING · UX DARK PATTERNS</text>
+      <text x="${pad.left + 10}" y="${pad.top + plotH - 10}" text-anchor="start" fill="#B42318" font-family="${FONT}" font-size="10.5" font-weight="700" letter-spacing="0.06em">HIGH REGULATORY RISK</text>
     `;
 
     // Market Average Crosshairs
@@ -356,10 +362,10 @@
     const avgSvg = `
       <line x1="${ax}" y1="${pad.top}" x2="${ax}" y2="${pad.top + plotH}" stroke="#8C6E3A" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.75" />
       <line x1="${pad.left}" y1="${ay}" x2="${pad.left + plotW}" y2="${ay}" stroke="#8C6E3A" stroke-width="1.3" stroke-dasharray="5 4" opacity="0.75" />
-      <rect x="${ax - 38}" y="${pad.top - 22}" width="76" height="18" rx="4" fill="#F7F1E3" stroke="#B5945B" stroke-width="1" />
-      <text x="${ax}" y="${pad.top - 9}" text-anchor="middle" fill="#8C6E3A" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">Moy ${Math.round(avgWording)}</text>
-      <rect x="${pad.left + plotW + 4}" y="${ay - 9}" width="38" height="18" rx="4" fill="#F7F1E3" stroke="#B5945B" stroke-width="1" />
-      <text x="${pad.left + plotW + 23}" y="${ay + 3.5}" text-anchor="middle" fill="#8C6E3A" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">${Math.round(avgUx)}</text>
+      <rect x="${ax - 36}" y="${pad.top - 23}" width="72" height="18" rx="4" fill="#FFFFFF" stroke="#B5945B" stroke-width="1" />
+      <text x="${ax}" y="${pad.top - 10}" text-anchor="middle" fill="#8C6E3A" font-family="${FONT}" font-size="10.5" font-weight="700">Avg ${Math.round(avgWording)}</text>
+      <rect x="${pad.left + plotW + 5}" y="${ay - 9}" width="38" height="18" rx="4" fill="#FFFFFF" stroke="#B5945B" stroke-width="1" />
+      <text x="${pad.left + plotW + 24}" y="${ay + 3.5}" text-anchor="middle" fill="#8C6E3A" font-family="${FONT}" font-size="10.5" font-weight="700">${Math.round(avgUx)}</text>
     `;
 
     // Brand nodes (render Van Cleef & Arpels last so it sits on top)
@@ -374,7 +380,7 @@
         const dimmedClass = p.matchesGroup ? '' : 'dimmed';
 
         return `
-          <g class="brand-node ${dimmedClass}" data-brand-id="${p.brand.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.brand.name)} : UX ${p.ux}/100, Wording ${p.wording}/100">
+          <g class="brand-node ${dimmedClass}" data-brand-id="${p.brand.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.brand.name)}: Visual UX ${p.ux}/100, Wording ${p.wording}/100">
             ${
               isVca
                 ? `<circle cx="${p.cx}" cy="${p.cy}" r="${r + 7}" fill="#B5945B" fill-opacity="0.18" />
@@ -382,17 +388,17 @@
                 : ''
             }
             <circle class="node-circle" cx="${p.cx}" cy="${p.cy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="2.2" />
-            <text x="${p.cx}" y="${p.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono, monospace" font-size="${p.brand.monogram.length > 2 ? 8.5 : 9.5}" font-weight="700">${escapeHtml(p.brand.monogram)}</text>
+            <text x="${p.cx}" y="${p.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-family="${FONT}" font-size="${p.brand.monogram.length > 2 ? 8.5 : 9.5}" font-weight="700">${escapeHtml(p.brand.monogram)}</text>
             <text
               x="${p.labelPos.x}"
               y="${p.labelPos.y}"
               text-anchor="${p.labelPos.anchor}"
               fill="${isVca ? '#7A5B26' : '#161513'}"
-              font-family="Inter, sans-serif"
+              font-family="${FONT}"
               font-size="${isVca ? 12 : 11.5}"
               font-weight="${isVca ? 700 : 600}"
               paint-order="stroke"
-              stroke="#FCFBF8"
+              stroke="#FFFFFF"
               stroke-width="3.5"
               stroke-linejoin="round"
             >${escapeHtml(p.brand.shortName)}</text>
@@ -401,18 +407,18 @@
       })
       .join('');
 
-    // Axes titles
+    // Axes titles (English)
     const axesSvg = `
-      <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#CFC6B4" stroke-width="1.2" />
-      <text x="${pad.left + plotW / 2}" y="${H - 12}" text-anchor="middle" fill="#161513" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">
-        WORDING — Conformité Textuelle (/100) →
+      <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#CCCCCC" stroke-width="1.2" />
+      <text x="${pad.left + plotW / 2}" y="${H - 12}" text-anchor="middle" fill="#161513" font-family="${FONT}" font-size="12.5" font-weight="700">
+        WORDING — Textual Compliance (/100) →
       </text>
-      <text transform="translate(18, ${pad.top + plotH / 2}) rotate(-90)" text-anchor="middle" fill="#161513" font-family="Inter, sans-serif" font-size="12.5" font-weight="600">
-        UX — Conformité Visuelle (/100) →
+      <text transform="translate(18, ${pad.top + plotH / 2}) rotate(-90)" text-anchor="middle" fill="#161513" font-family="${FONT}" font-size="12.5" font-weight="700">
+        UX — Visual Compliance (/100) →
       </text>
     `;
 
-    svg.innerHTML = quadrantsSvg + gridLinesSvg + avgSvg + axesSvg + nodesSvg;
+    svg.innerHTML = bgSvg + quadrantsSvg + gridLinesSvg + avgSvg + axesSvg + nodesSvg;
 
     // Bind tooltip & click events on brand nodes
     const tooltip = document.getElementById('matrixTooltip');
@@ -424,20 +430,23 @@
       const scores = getBrandScores(brand, state.activeLaw);
       const audit = brand.audits[state.activeLaw];
       const url = brand.urls[state.activeLaw];
+      const groupEn = brand.group === 'Indépendant' ? 'Independent' : brand.group;
+      const findingEn =
+        (findingsEnMap[brand.id] && findingsEnMap[brand.id][state.activeLaw]) || audit.keyFinding;
 
       const showTip = (evt) => {
         tooltip.innerHTML = `
           <div class="tt-head">
             <span class="tt-brand">${escapeHtml(brand.name)}</span>
-            <span class="tt-group">${escapeHtml(brand.group)} · ${escapeHtml(brand.cmp)}</span>
+            <span class="tt-group">${escapeHtml(groupEn)} · ${escapeHtml(brand.cmp)}</span>
           </div>
           <div class="tt-url">${escapeHtml(url)}</div>
           <div class="tt-scores">
-            <div class="tt-metric"><label>UX Visuel</label><strong>${scores.ux}/100</strong></div>
+            <div class="tt-metric"><label>Visual UX</label><strong>${scores.ux}/100</strong></div>
             <div class="tt-metric"><label>Wording</label><strong>${scores.wording}/100</strong></div>
-            <div class="tt-metric"><label>Global</label><strong>${scores.global}/100</strong></div>
+            <div class="tt-metric"><label>Overall</label><strong>${scores.global}/100</strong></div>
           </div>
-          <div class="tt-finding">${escapeHtml(audit.keyFinding)}</div>
+          <div class="tt-finding">${escapeHtml(findingEn)}</div>
         `;
         tooltip.classList.remove('hidden');
 
@@ -1103,7 +1112,7 @@
     });
     document.querySelectorAll('#groupFilters .filter-chip').forEach((chip) => {
       const g = chip.dataset.group;
-      const baseLabel = g === 'ALL' ? 'Tous' : g === 'Indépendant' ? 'Indépendants' : g;
+      const baseLabel = g === 'ALL' ? 'All' : g === 'Indépendant' ? 'Independent' : g;
       chip.textContent = `${baseLabel} (${counts[g] || 0})`;
       chip.classList.toggle('active', state.activeGroup === g);
     });

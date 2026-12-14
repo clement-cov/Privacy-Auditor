@@ -874,3 +874,77 @@ window.CMP_BRANDS = [
     }
   }
 ];
+
+
+window.CMP_FINDINGS_EN = {
+  vca: {
+    GDPR: 'Exemplary Layer-1 button parity; full third-party vendor list surfaced only on Layer 2.',
+    CPRA: '"Your Privacy Choices" link & GPC signal active; GPC banner copy can be made clearer.',
+    APPI: 'Polished Japanese copy and clean granular controls; TBA external transmission table linked via policy.',
+    PIPA: 'Strong visual compliance in Korea; publisher vs. ad-network behavioral roles can be enriched on Layer 1.',
+    LGPD: 'ANPD-aligned PT-BR banner with 1-click reject; direct DPO (Encarregado) link can be surfaced higher.'
+  },
+  hermes: {
+    GDPR: 'Market benchmark in France on Didomi: strict button symmetry, neutral tone, and full vendor transparency.',
+    CPRA: 'Symmetric opt-out flow with automated GPC recognition; Sensitive PI disclosure concise.',
+    APPI: 'Strong Japanese localization with direct access to the TBA external data recipients list.',
+    PIPA: 'Clean separate behavioral consent in Korea; clear Korean behavioral tracking disclosure.',
+    LGPD: 'Brazil benchmark: Layer-1 "Rejeitar tudo", native Portuguese copy, and comprehensive ANPD transparency.'
+  },
+  'louis-vuitton': {
+    GDPR: 'Strong legal wording; slight visual contrast bias between filled "Accept All" and outlined "Reject All".',
+    CPRA: 'Thorough Notice at Collection & GPC handling; visual opt-out requires an extra click in modal.',
+    APPI: 'Solid APPI/TBA documentation in Japan; visual hierarchy leans toward acceptance.',
+    PIPA: 'Mature Korean setup: strict behavioral opt-in and comprehensive Korean privacy documentation.',
+    LGPD: 'Complete PT-BR translation with Layer-1 reject; higher visual emphasis on "Aceitar todos".'
+  },
+  chanel: {
+    GDPR: 'Ultra-balanced monochrome UX; Layer-1 purpose descriptions are slightly brief.',
+    CPRA: 'Clean symmetric layout; visual confirmation of honored GPC signal is understated in the UI.',
+    APPI: 'Minimalist Japanese interface, though TBA external recipients are not surfaced directly on Layer 1.',
+    PIPA: 'Clean flow without dark patterns, but PIPA 2024–2026 behavioral data wording remains generic.',
+    LGPD: 'Well-balanced buttons in Brazil; granular purpose details and DPO info remain outside the banner.'
+  },
+  dior: {
+    GDPR: 'Solid legal copy, but refusal appears as a subtle text link beside a dark "Accept All" button.',
+    CPRA: 'Compliant "Sell or Share" wording; asymmetric friction when opting out of targeted ads on US layer.',
+    APPI: 'Well-documented TBA notice on /ja_jp, but strong visual asymmetry on the entry banner.',
+    PIPA: 'Rigorous Korean behavioral disclosure, but refusal is buried inside the preference center.',
+    LGPD: 'Accurate PT-BR copy; lacks an equal-weight "Rejeitar tudo" button on Layer 1.'
+  },
+  cartier: {
+    GDPR: 'Strong Richemont OneTrust baseline: respected CTA parity and clear French legal wording.',
+    CPRA: 'Solid CPRA + GPC implementation; Layer-2 microcopy is slightly legalistic.',
+    APPI: 'Balanced Japanese buttons with PRI/cross-border notices; full TBA table on dedicated subpage.',
+    PIPA: 'Strong PIPA compliance; a few third-party category labels on Layer 2 remain in English.',
+    LGPD: 'Dedicated cartier.com.br domain well localized for ANPD; DPO contact reachable on Layer 2.'
+  },
+  gucci: {
+    GDPR: 'Direct refusal available, but contrast favors Accept and footer revocation link is subtle.',
+    CPRA: '"Your Privacy Choices" link present; multi-click opt-out path creates CPPA §7004 friction risk.',
+    APPI: 'Lightweight JP notice banner without immediate granular opt-in or direct TBA table link.',
+    PIPA: 'Exposed under Sept 2026 PIPA penalties: 2-click refusal and overly brief behavioral data wording.',
+    LGPD: 'Residual English strings in BR preference center and no Layer-1 "Rejeitar tudo" button.'
+  },
+  prada: {
+    GDPR: 'Layer-1 refusal placed as a discreet top-right link (visual asymmetry flagged by CNIL).',
+    CPRA: 'Multi-step opt-out journey; no visible GPC honored confirmation badge on US storefront.',
+    APPI: 'Minimal APPI layer: sparse PRI/TBA disclosures and sub-menus partially left in English.',
+    PIPA: 'Critical gap under Sept 2026 PIPA: buried opt-out, sparse vendor disclosures, incomplete localization.',
+    LGPD: 'High ANPD risk: wording implies consent via browsing and lacks Layer-1 reject button.'
+  },
+  tiffany: {
+    GDPR: 'Clean UX on tiffany.fr, but several Layer-2 cookie category descriptions remain in US English.',
+    CPRA: 'CPRA benchmark on its US home market: CPPA icon, explicit GPC confirmation, and full symmetry.',
+    APPI: 'Highly localized tiffany.co.jp: clear PRI notice, dedicated TBA list, and natural Japanese copy.',
+    PIPA: 'Strong local tiffany.kr domain; quick withdrawal control is slightly discreet on mobile.',
+    LGPD: 'Clear Portuguese on tiffany.com.br; direct rejection requires one additional click.'
+  },
+  ysl: {
+    GDPR: 'Minimalist styling, but Layer-1 refusal is noticeably less prominent than "ACCEPT ALL".',
+    CPRA: '"Your Privacy Choices" link in footer; opt-out flow requires more steps than accepting.',
+    APPI: 'Very brief JP banner: no direct TBA link or PRI third-party matching detail on Layer 1.',
+    PIPA: 'Weak PIPA score: partially untranslated preference center and no Layer-1 direct reject.',
+    LGPD: 'Visual asymmetry on /pt-br and technical sub-categories left in English inside OneTrust.'
+  }
+};
