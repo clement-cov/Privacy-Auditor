@@ -481,6 +481,93 @@ a {
   color: var(--ink-muted);
 }
 
+.matrix-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.expand-btn {
+  padding: 6px 11px;
+  font-size: 12px;
+}
+
+.expanded-law-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.expanded-law-pill {
+  padding: 5px 9px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.expanded-law-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+}
+
+.expanded-law-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #FFFFFF;
+}
+
+/* Fullscreen / Expanded Matrix Mode */
+body.matrix-expanded-lock {
+  overflow: hidden;
+}
+
+.matrix-card.is-expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  width: 100vw;
+  height: 100vh;
+  border-radius: 0;
+  border: none;
+  padding: 18px 26px 16px;
+  background: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  box-shadow: none;
+}
+
+.matrix-card.is-expanded .matrix-card-header {
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.matrix-card.is-expanded .matrix-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+}
+
+.matrix-card.is-expanded .matrix-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.matrix-card.is-expanded .matrix-legend {
+  flex-shrink: 0;
+  margin-top: 10px;
+  padding-top: 8px;
+}
+
 .filter-bar {
   display: flex;
   align-items: center;

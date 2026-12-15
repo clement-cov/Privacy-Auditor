@@ -67,7 +67,8 @@
     spotlightVca: true,
     searchQuery: '',
     sortBy: 'global_desc',
-    drawerBrandId: null
+    drawerBrandId: null,
+    matrixExpanded: false
   };
 
   function saveState() {
@@ -328,9 +329,18 @@
     document.getElementById('matrixCountryBadge').textContent = `${reg.flag} ${countryEn} · ${reg.countryCode}`;
 
     const svg = document.getElementById('matrixSvg');
-    const W = 820;
-    const H = 520;
-    const pad = { top: 36, right: 48, bottom: 56, left: 68 };
+    const stageEl = svg.parentElement;
+    let W = 820;
+    let H = 520;
+    if (state.matrixExpanded && stageEl) {
+      W = Math.max(640, Math.round(stageEl.clientWidth || window.innerWidth - 52));
+      H = Math.max(400, Math.round(stageEl.clientHeight || window.innerHeight - 170));
+    }
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+
+    const pad = state.matrixExpanded
+      ? { top: 40, right: 56, bottom: 58, left: 74 }
+      : { top: 36, right: 48, bottom: 56, left: 68 };
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
@@ -489,7 +499,8 @@
         const isVca = p.brand.featured && state.spotlightVca;
         const isVcaEco = p.brand.vcaEcosystem && state.spotlightVca;
         const fill = isVca ? '#B5945B' : isVcaEco ? '#9A7B4F' : q.color;
-        const r = isVca ? 14.5 : isVcaEco ? 13.5 : 12.5;
+        const scaleBoost = state.matrixExpanded ? 1.18 : 1;
+        const r = (isVca ? 14.5 : isVcaEco ? 13.5 : 12.5) * scaleBoost;
         const dimmedClass = p.matchesGroup ? '' : 'dimmed';
 
         return `
@@ -501,14 +512,14 @@
                 : ''
             }
             <circle class="node-circle" cx="${p.cx}" cy="${p.cy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="2.2" />
-            <text x="${p.cx}" y="${p.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-family="${FONT}" font-size="${p.brand.monogram.length > 2 ? 8.5 : 9.5}" font-weight="700">${escapeHtml(p.brand.monogram)}</text>
+            <text x="${p.cx}" y="${p.cy + 3.5}" text-anchor="middle" fill="#FFFFFF" font-family="${FONT}" font-size="${(p.brand.monogram.length > 2 ? 8.5 : 9.5) * scaleBoost}" font-weight="700">${escapeHtml(p.brand.monogram)}</text>
             <text
               x="${p.labelPos.x}"
               y="${p.labelPos.y}"
               text-anchor="${p.labelPos.anchor}"
               fill="${isVca ? '#7A5B26' : '#161513'}"
               font-family="${FONT}"
-              font-size="${isVca ? 12 : 11.5}"
+              font-size="${(isVca ? 12 : 11.5) * (state.matrixExpanded ? 1.12 : 1)}"
               font-weight="${isVca ? 700 : 600}"
               paint-order="stroke"
               stroke="#FFFFFF"
@@ -1609,11 +1620,53 @@
     });
   }
 
+  /* ---------- Fullscreen Matrix Toggle & Responsive Resize ---------- */
+  function renderExpandedLawBar() {
+    const bar = document.getElementById('expandedLawBar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !state.matrixExpanded);
+    if (!state.matrixExpanded) return;
+    bar.innerHTML = LAW_ORDER.map((id) => {
+      const r = REGULATIONS[id];
+      return `
+        <button type="button" class="expanded-law-pill ${id === state.activeLaw ? 'active' : ''}" data-exp-law="${id}">
+          ${r.flag} ${r.code}
+        </button>
+      `;
+    }).join('');
+    bar.querySelectorAll('[data-exp-law]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeLaw = btn.dataset.expLaw;
+        renderAll();
+      });
+    });
+  }
+
+  function setMatrixExpanded(expanded) {
+    state.matrixExpanded = Boolean(expanded);
+    const card = document.getElementById('matrixCard');
+    const btn = document.getElementById('btnExpandMatrix');
+    const label = document.getElementById('expandBtnLabel');
+    if (!card || !btn) return;
+
+    card.classList.toggle('is-expanded', state.matrixExpanded);
+    document.body.classList.toggle('matrix-expanded-lock', state.matrixExpanded);
+    btn.setAttribute('aria-pressed', String(state.matrixExpanded));
+    btn.querySelector('.icon-expand').classList.toggle('hidden', state.matrixExpanded);
+    btn.querySelector('.icon-collapse').classList.toggle('hidden', !state.matrixExpanded);
+    if (label) label.textContent = state.matrixExpanded ? 'Réduire' : 'Agrandir';
+
+    renderExpandedLawBar();
+    // Wait one frame so CSS layout computes the new stage width/height
+    requestAnimationFrame(() => renderMatrix());
+  }
+
   /* ---------- Master Render ---------- */
   function renderAll() {
     renderLawSwitcher();
     renderLegalContext();
     updateGroupChipCounts();
+    renderExpandedLawBar();
     renderMatrix();
     renderSidePanel();
     renderTable();
@@ -1689,11 +1742,31 @@
       if (e.target.id === 'modalOverlay') closeModal();
     });
 
-    // Escape key closes drawer or modal
+    // Expand / collapse fullscreen matrix
+    const btnExpand = document.getElementById('btnExpandMatrix');
+    if (btnExpand) {
+      btnExpand.addEventListener('click', () => setMatrixExpanded(!state.matrixExpanded));
+    }
+
+    // Responsive re-render on window resize when matrix is expanded
+    let resizeRaf = null;
+    window.addEventListener('resize', () => {
+      if (!state.matrixExpanded) return;
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => renderMatrix());
+    });
+
+    // Escape key closes modal -> drawer -> expanded matrix in priority order
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
-        closeModal();
-        closeDrawer();
+        const modal = document.getElementById('modalOverlay');
+        if (modal && !modal.classList.contains('hidden')) {
+          closeModal();
+        } else if (state.drawerBrandId) {
+          closeDrawer();
+        } else if (state.matrixExpanded) {
+          setMatrixExpanded(false);
+        }
       }
     });
   }
