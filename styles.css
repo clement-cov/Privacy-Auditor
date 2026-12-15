@@ -494,6 +494,33 @@ a {
   font-size: 12px;
 }
 
+.scale-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+
+.scale-pill {
+  border: none;
+  background: transparent;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.scale-pill.active {
+  background: var(--ink);
+  color: #FFFFFF;
+}
+
 .expanded-law-bar {
   display: flex;
   align-items: center;

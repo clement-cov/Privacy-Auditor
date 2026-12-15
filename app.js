@@ -68,7 +68,8 @@
     searchQuery: '',
     sortBy: 'global_desc',
     drawerBrandId: null,
-    matrixExpanded: false
+    matrixExpanded: false,
+    matrixScale: 'log'
   };
 
   function saveState() {
@@ -344,8 +345,19 @@
     const plotW = W - pad.left - pad.right;
     const plotH = H - pad.top - pad.bottom;
 
-    const xScale = (v) => pad.left + (Math.max(0, Math.min(100, v)) / 100) * plotW;
-    const yScale = (v) => pad.top + plotH - (Math.max(0, Math.min(100, v)) / 100) * plotH;
+    // Reverse-logarithmic scale on distance to 100: expands the dense 60..100 luxury zone
+    const LOG_K = 0.08;
+    const LOG_MAX = Math.log(1 + 100 * LOG_K);
+    const norm = (v) => {
+      const clamped = Math.max(0, Math.min(100, v));
+      if (state.matrixScale === 'log') {
+        return 1 - Math.log(1 + LOG_K * (100 - clamped)) / LOG_MAX;
+      }
+      return clamped / 100;
+    };
+
+    const xScale = (v) => pad.left + norm(v) * plotW;
+    const yScale = (v) => pad.top + plotH - norm(v) * plotH;
 
     const tx = xScale(THRESHOLD);
     const ty = yScale(THRESHOLD);
@@ -437,8 +449,8 @@
     // Pure white canvas backdrop
     const bgSvg = `<rect x="0" y="0" width="${W}" height="${H}" fill="#FFFFFF" />`;
 
-    // Grid ticks
-    const ticks = [0, 20, 40, 60, 80, 100];
+    // Grid ticks (non-uniform ticks highlight logarithmic progression clearly)
+    const ticks = state.matrixScale === 'log' ? [0, 30, 50, 65, 75, 85, 90, 95, 100] : [0, 20, 40, 60, 80, 100];
     const gridLinesSvg = ticks
       .map((t) => {
         const gx = xScale(t);
@@ -531,14 +543,15 @@
       })
       .join('');
 
-    // Axes titles (English)
+    // Axes titles (English, clearly indicating active scale)
+    const scaleTag = state.matrixScale === 'log' ? ' · Log scale' : ' · Linear scale';
     const axesSvg = `
       <rect x="${pad.left}" y="${pad.top}" width="${plotW}" height="${plotH}" fill="none" stroke="#CCCCCC" stroke-width="1.2" />
       <text x="${pad.left + plotW / 2}" y="${H - 12}" text-anchor="middle" fill="#161513" font-family="${FONT}" font-size="12.5" font-weight="700">
-        WORDING — Textual Compliance (/100) →
+        WORDING — Textual Compliance (/100${scaleTag}) →
       </text>
       <text transform="translate(18, ${pad.top + plotH / 2}) rotate(-90)" text-anchor="middle" fill="#161513" font-family="${FONT}" font-size="12.5" font-weight="700">
-        UX — Visual Compliance (/100) →
+        UX — Visual Compliance (/100${scaleTag}) →
       </text>
     `;
 
@@ -1740,6 +1753,17 @@
     document.getElementById('btnCloseModal').addEventListener('click', closeModal);
     document.getElementById('modalOverlay').addEventListener('click', (e) => {
       if (e.target.id === 'modalOverlay') closeModal();
+    });
+
+    // Scale toggle (Log / Linear)
+    document.querySelectorAll('#scaleToggle .scale-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        state.matrixScale = pill.dataset.scale;
+        document.querySelectorAll('#scaleToggle .scale-pill').forEach((p) =>
+          p.classList.toggle('active', p === pill)
+        );
+        renderMatrix();
+      });
     });
 
     // Expand / collapse fullscreen matrix
