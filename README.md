@@ -37,3 +37,17 @@ Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 
   python3 -m http.server 8080
   ```
   Puis ouvrez `http://localhost:8080`.
+
+## Protocole Double-Check (captures réelles & mesures DOM/CSS)
+
+Pour vérifier automatiquement les bannières réelles avec votre Google Chrome local (zéro dépendance Python externe) :
+
+```bash
+# Passe 1 : capture PNG + mesures CSS/DOM (dimensions, couleurs, contraste WCAG, cookies avant clic)
+python3 scripts/double_check.py --law GDPR --headed
+
+# Ou sur une seule maison (ex. Prada)
+python3 scripts/double_check.py --law GDPR --brand prada --headed
+```
+
+Le script enregistre les captures dans `captures/<LOI>/`, écrit les preuves dans `data/verified_audits.js` et génère un rapport Markdown dans `captures/double_check_report_<LOI>.md`. Pour les pays hors France (`CPRA`, `APPI`, `PIPA`, `LGPD`, `PIPL`), activez préalablement votre VPN dans le pays cible.

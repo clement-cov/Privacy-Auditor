@@ -735,16 +735,16 @@ window.CMP_BRANDS = [
     },
     audits: {
       GDPR: {
-        ux: [10, 15, 20, 15, 10], // 70
-        wording: [15, 15, 15, 15, 15], // 75
-        keyFinding: 'OneTrust propre sur le fond (zéro case pré-cochée, wording clair à 75) ; −20 pts UX car « Continuer sans accepter » est placé en lien discret en haut à droite.',
+        ux: [20, 20, 20, 15, 15], // 90
+        wording: [20, 20, 15, 15, 15], // 85
+        keyFinding: 'Corrigé suite à vérification visuelle directe : boutons uniformes et parité respectée au 1er niveau (à confirmer par capture DOM complète).',
         bannerMock: {
-          position: 'Bandeau bas Prada (FR)',
+          position: 'Bandeau Prada (FR)',
           text: 'Prada utilise des cookies techniques et de profilage pour personnaliser votre expérience sur prada.com.',
-          primaryCta: 'Accepter tout',
-          secondaryCta: 'Continuer sans accepter',
+          primaryCta: 'Tout accepter',
+          secondaryCta: 'Tout refuser',
           tertiaryCta: 'Paramètres',
-          visualParity: 'asymmetric'
+          visualParity: 'equal'
         }
       },
       CPRA: {
@@ -1074,7 +1074,7 @@ window.CMP_FINDINGS_EN = {
     PIPL: 'Full Simplified Chinese on gucci.cn with no consent wall; points deducted on separate consent and cross-border transparency.'
   },
   prada: {
-    GDPR: 'Solid OneTrust foundation (no pre-ticked boxes, clear wording 75); −20 UX pts because "Continue without accepting" is tucked top-right.',
+    GDPR: 'Updated after direct visual check: uniform Layer-1 buttons and balanced hierarchy (pending full DOM/screenshot double-check).',
     CPRA: 'Compliant US policy & footer link, but multi-step opt-out (−10 symmetry) and no visible GPC confirmation indicator (−10).',
     APPI: 'Working Japanese preference center, but very brief Layer-1 banner without direct TBA link or explicit PRI disclosure.',
     PIPA: '55/55 reflects 3 concrete PIPA 2026 gaps: Layer-2 buried reject, missing Layer-1 behavioral notice, and retention moved off-banner.',

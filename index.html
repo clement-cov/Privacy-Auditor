@@ -29,6 +29,10 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="btnDoubleCheck" class="btn btn-ghost" title="Protocole et suivi du Double-Check (captures réelles & mesures DOM)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+          Double-Check
+        </button>
         <button type="button" id="btnCompareAll" class="btn btn-ghost" title="Comparer les 10 maisons sur les 6 législations">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
           Vue 6 Lois
@@ -172,6 +176,7 @@
               <th>Maison</th>
               <th>Lien analysé (Pays actif)</th>
               <th>CMP</th>
+              <th>Vérification</th>
               <th>UX / 100</th>
               <th>Wording / 100</th>
               <th>Global</th>
@@ -242,6 +247,7 @@
   <!-- Scripts (works both via local server and direct file:// open) -->
   <script src="data/regulations.js"></script>
   <script src="data/brands.js"></script>
+  <script src="data/verified_audits.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

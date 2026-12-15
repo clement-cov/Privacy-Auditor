@@ -5,12 +5,13 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cmp_luxury_observatory_state_v2';
+  const STORAGE_KEY = 'cmp_luxury_observatory_state_v3';
   const THRESHOLD = 65;
 
   const REGULATIONS = window.CMP_REGULATIONS;
   const LAW_ORDER = window.CMP_REGULATION_ORDER;
   const SCORE_LEVELS = window.CMP_SCORE_LEVELS;
+  const VERIFIED_EVIDENCE = window.CMP_VERIFIED_AUDITS || {};
 
   // Deep clone baseline brands so user edits can be cleanly reset
   function cloneData(obj) {
@@ -20,17 +21,36 @@
   function loadBrandsState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+      if (!raw) {
+        return {
+          brands: cloneData(window.CMP_BRANDS),
+          editedKeys: {},
+          verificationStages: { prada_GDPR: 'check1' },
+          customScreenshots: {}
+        };
+      }
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed.brands) || !parsed.brands.length) {
-        return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+        return {
+          brands: cloneData(window.CMP_BRANDS),
+          editedKeys: {},
+          verificationStages: { prada_GDPR: 'check1' },
+          customScreenshots: {}
+        };
       }
       return {
         brands: parsed.brands,
-        editedKeys: parsed.editedKeys || {}
+        editedKeys: parsed.editedKeys || {},
+        verificationStages: parsed.verificationStages || { prada_GDPR: 'check1' },
+        customScreenshots: parsed.customScreenshots || {}
       };
     } catch (e) {
-      return { brands: cloneData(window.CMP_BRANDS), editedKeys: {} };
+      return {
+        brands: cloneData(window.CMP_BRANDS),
+        editedKeys: {},
+        verificationStages: { prada_GDPR: 'check1' },
+        customScreenshots: {}
+      };
     }
   }
 
@@ -39,6 +59,8 @@
   const state = {
     brands: persisted.brands,
     editedKeys: persisted.editedKeys,
+    verificationStages: persisted.verificationStages,
+    customScreenshots: persisted.customScreenshots,
     activeLaw: 'GDPR',
     activeGroup: 'ALL',
     activeCriteriaTab: 'ux',
@@ -54,13 +76,51 @@
         STORAGE_KEY,
         JSON.stringify({
           brands: state.brands,
-          editedKeys: state.editedKeys
+          editedKeys: state.editedKeys,
+          verificationStages: state.verificationStages,
+          customScreenshots: state.customScreenshots
         })
       );
     } catch (e) {
       // ignore quota errors
     }
     updateResetButtonVisibility();
+  }
+
+  function getEvidence(brandId, lawId) {
+    return VERIFIED_EVIDENCE[`${brandId}_${lawId}`] || null;
+  }
+
+  function getVerificationStage(brandId, lawId) {
+    const key = `${brandId}_${lawId}`;
+    if (state.verificationStages[key]) return state.verificationStages[key];
+    const ev = getEvidence(brandId, lawId);
+    if (ev && ev.bannerFound) return ev.verificationStage || 'check1';
+    if (state.customScreenshots[key]) return 'check1';
+    return 'unverified';
+  }
+
+  function getVerificationMeta(stage) {
+    if (stage === 'verified') {
+      return { label: 'Double-Check ✓', tone: 'success' };
+    }
+    if (stage === 'check1') {
+      return { label: 'Check 1 · Capture', tone: 'info' };
+    }
+    return { label: 'À vérifier', tone: 'neutral' };
+  }
+
+  function getDiscrepancy(brand, lawId) {
+    const ev = getEvidence(brand.id, lawId);
+    if (!ev || !ev.bannerFound) return null;
+    const uxParityScore = Number(brand.audits[lawId].ux[0] || 0);
+    if (ev.parityVerdict === 'uniform' && uxParityScore < 15) {
+      return `Mesure DOM : boutons uniformes (${ev.parityNotes}), alors que la note UX parité est de ${uxParityScore}/20. Vérifiez et remontez la note si confirmé sur capture.`;
+    }
+    if ((ev.parityVerdict === 'asymmetric' || ev.parityVerdict === 'missing-reject') && uxParityScore >= 20) {
+      return `Mesure DOM : ${ev.parityNotes}, alors que la note UX parité est de 20/20. Contrôle visuel requis.`;
+    }
+    return null;
   }
 
   function sum(arr) {
@@ -636,7 +696,7 @@
 
     const tbody = document.getElementById('benchmarkTableBody');
     if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="10" style="text-align:center;padding:28px;color:var(--ink-muted);">Aucune maison ne correspond à votre filtre.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;padding:28px;color:var(--ink-muted);">Aucune maison ne correspond à votre filtre.</td></tr>`;
       return;
     }
 
@@ -644,6 +704,9 @@
       .map((r, idx) => {
         const quad = getQuadrantInfo(r.ux, r.wording);
         const shortUrl = r.url.replace(/^https?:\/\/(www\.)?/, '');
+        const vStage = getVerificationStage(r.brand.id, state.activeLaw);
+        const vMeta = getVerificationMeta(vStage);
+        const discrepancy = getDiscrepancy(r.brand, state.activeLaw);
         const deductionsFr = getDeductions(r.brand, state.activeLaw, 'fr');
         const dedHtml = deductionsFr.length
           ? deductionsFr
@@ -680,6 +743,11 @@
               </a>
             </td>
             <td><span class="mono-tag">${escapeHtml(r.brand.cmp)}</span></td>
+            <td>
+              <span class="verify-pill tone-${vMeta.tone}" title="${discrepancy ? 'Écart détecté entre mesure DOM et note actuelle' : vMeta.label}">
+                ${discrepancy ? '⚠️ ' : ''}${vMeta.label}
+              </span>
+            </td>
             <td class="score-bar-cell">
               <div class="score-bar-top">${r.ux}</div>
               <div class="score-track"><div class="score-fill" style="width:${r.ux}%;background:${getBarColor(r.ux)}"></div></div>
@@ -831,8 +899,123 @@
           .join('')
       : '<span class="ded-chip perfect">Aucun point déduit — conformité maximale sur les 10 critères</span>';
 
+    const vStage = getVerificationStage(brand.id, lawId);
+    const evidence = getEvidence(brand.id, lawId);
+    const customShot = state.customScreenshots[editKey];
+    const realShotSrc = customShot || (evidence && evidence.screenshotPath ? evidence.screenshotPath : null);
+    const discrepancy = getDiscrepancy(brand, lawId);
+
+    const domProofHtml = evidence && evidence.bannerFound
+      ? `
+        <div class="proof-card">
+          <div class="proof-head">
+            <span><strong>Mesures DOM / CSS réelles</strong> · CMP : ${escapeHtml(evidence.cmpDetected || brand.cmp)}</span>
+            <span class="mono-tag">Cookies avant clic : ${evidence.preConsentCookieCount ?? '—'} · Parité : ${escapeHtml(evidence.parityVerdict || 'unknown')}</span>
+          </div>
+          <div style="padding:8px 12px;font-size:11.5px;color:var(--ink-secondary);border-bottom:1px solid var(--border);">
+            ${escapeHtml(evidence.parityNotes || '')}
+          </div>
+          ${
+            Array.isArray(evidence.buttons) && evidence.buttons.length
+              ? `
+                <div style="overflow-x:auto;">
+                  <table class="dom-proof-table">
+                    <thead>
+                      <tr>
+                        <th>Libellé exact (DOM)</th>
+                        <th>Rôle</th>
+                        <th>Taille</th>
+                        <th>Contraste</th>
+                        <th>Fond / Texte</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${evidence.buttons
+                        .slice(0, 8)
+                        .map(
+                          (btn) => `
+                        <tr>
+                          <td><strong>${escapeHtml(btn.label)}</strong> <span style="color:var(--ink-muted)">(${escapeHtml(btn.tag)})</span></td>
+                          <td><span class="mono-tag">${escapeHtml(btn.role)}</span></td>
+                          <td>${btn.width}×${btn.height}px</td>
+                          <td>${btn.contrastRatio ? btn.contrastRatio + ':1' : '—'}</td>
+                          <td>
+                            <span class="color-dot-preview" style="background:${escapeHtml(btn.backgroundColor)}"></span>
+                            <span class="color-dot-preview" style="background:${escapeHtml(btn.color)}"></span>
+                          </td>
+                        </tr>
+                      `
+                        )
+                        .join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `
+              : ''
+          }
+        </div>
+      `
+      : '';
+
+    const visualProofBlock = realShotSrc
+      ? `
+        <div class="proof-card">
+          <div class="proof-head">
+            <span><strong>Capture réelle de la bannière</strong></span>
+            <span class="verify-pill tone-success">Preuve visuelle chargée</span>
+          </div>
+          <div class="proof-img-wrap">
+            <img src="${escapeHtml(realShotSrc)}" alt="Capture bannière ${escapeHtml(brand.name)} ${reg.code}" />
+          </div>
+          <div class="proof-upload-row">
+            <span>${evidence && evidence.capturedAt ? 'Capturée le ' + escapeHtml(evidence.capturedAt.slice(0, 10)) : 'Capture importée localement'}</span>
+            <label class="upload-label-btn">
+              Remplacer la capture
+              <input type="file" id="drawerShotUpload" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+      `
+      : `
+        <div class="banner-preview-box">
+          <div class="banner-preview-bar">
+            <span><strong>Aperçu indicatif (non capturé) :</strong> ${escapeHtml(mock.position)}</span>
+            <span class="verify-pill tone-neutral">À vérifier sur capture réelle</span>
+          </div>
+          <div class="banner-preview-inner">
+            <p class="banner-preview-text">${escapeHtml(mock.text)}</p>
+            <div class="banner-preview-ctas">
+              <span class="mock-cta mock-cta-primary">${escapeHtml(mock.primaryCta)}</span>
+              <span class="${secClass}">${escapeHtml(mock.secondaryCta)}</span>
+              <span class="mock-cta mock-cta-tertiary">${escapeHtml(mock.tertiaryCta)}</span>
+            </div>
+          </div>
+          <div class="proof-upload-row">
+            <span>Ajoutez une capture réelle (ou lancez <code>scripts/double_check.py</code>)</span>
+            <label class="upload-label-btn">
+              Importer screenshot
+              <input type="file" id="drawerShotUpload" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+      `;
+
     const body = document.getElementById('drawerBody');
     body.innerHTML = `
+      <div>
+        <div class="audit-group-title" style="margin-bottom:6px;">
+          <span>Statut Double-Check (${reg.code})</span>
+          <span class="verify-pill tone-${getVerificationMeta(vStage).tone}">${getVerificationMeta(vStage).label}</span>
+        </div>
+        <div class="verify-bar" role="group" aria-label="Statut de vérification">
+          <button type="button" class="verify-step-btn ${vStage === 'unverified' ? 'active-unverified' : ''}" data-set-stage="unverified">1. À vérifier</button>
+          <button type="button" class="verify-step-btn ${vStage === 'check1' ? 'active-check1' : ''}" data-set-stage="check1">2. Check 1 · Capture</button>
+          <button type="button" class="verify-step-btn ${vStage === 'verified' ? 'active-verified' : ''}" data-set-stage="verified">3. Double-Check ✓</button>
+        </div>
+      </div>
+
+      ${discrepancy ? `<div class="discrepancy-alert"><strong>⚠️ Écart Double-Check détecté :</strong> ${escapeHtml(discrepancy)}</div>` : ''}
+
       <div class="drawer-score-summary">
         <div class="drawer-stat">
           <label>UX Visuel</label>
@@ -854,20 +1037,8 @@
         <div class="deduction-chips">${drawerDedHtml}</div>
       </div>
 
-      <div class="banner-preview-box">
-        <div class="banner-preview-bar">
-          <span><strong>Aperçu bannière :</strong> ${escapeHtml(mock.position)}</span>
-          <span class="mono-tag">${parityLabel}</span>
-        </div>
-        <div class="banner-preview-inner">
-          <p class="banner-preview-text">${escapeHtml(mock.text)}</p>
-          <div class="banner-preview-ctas">
-            <span class="mock-cta mock-cta-primary">${escapeHtml(mock.primaryCta)}</span>
-            <span class="${secClass}">${escapeHtml(mock.secondaryCta)}</span>
-            <span class="mock-cta mock-cta-tertiary">${escapeHtml(mock.tertiaryCta)}</span>
-          </div>
-        </div>
-      </div>
+      ${visualProofBlock}
+      ${domProofHtml}
 
       <div>
         <h3 class="audit-group-title"><span>Note d'analyse (éditable)</span></h3>
@@ -877,6 +1048,46 @@
       ${renderCriteriaBlock('ux', `Conformité Visuelle — UX (${reg.code})`, reg.uxCriteria, audit.ux)}
       ${renderCriteriaBlock('wording', `Conformité Textuelle — Wording (${reg.code})`, reg.wordingCriteria, audit.wording)}
     `;
+
+    // Bind verification stage switcher
+    body.querySelectorAll('[data-set-stage]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.verificationStages[editKey] = btn.dataset.setStage;
+        saveState();
+        renderAll();
+        renderDrawer();
+      });
+    });
+
+    // Bind real screenshot upload (resized client-side for localStorage efficiency)
+    const uploadInput = document.getElementById('drawerShotUpload');
+    if (uploadInput) {
+      uploadInput.addEventListener('change', (evt) => {
+        const file = evt.target.files && evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 900;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            state.customScreenshots[editKey] = canvas.toDataURL('image/jpeg', 0.82);
+            if (getVerificationStage(brand.id, lawId) === 'unverified') {
+              state.verificationStages[editKey] = 'check1';
+            }
+            saveState();
+            renderAll();
+            renderDrawer();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
 
     // Bind interactive score selectors
     body.querySelectorAll('.score-opt').forEach((btn) => {
@@ -911,6 +1122,86 @@
 
   function closeModal() {
     document.getElementById('modalOverlay').classList.add('hidden');
+  }
+
+  function showDoubleCheckModal() {
+    const lawId = state.activeLaw;
+    const reg = REGULATIONS[lawId];
+    let verifiedCount = 0;
+    let check1Count = 0;
+    let unverifiedCount = 0;
+    const discrepancies = [];
+
+    const rowsHtml = state.brands
+      .map((b) => {
+        const st = getVerificationStage(b.id, lawId);
+        if (st === 'verified') verifiedCount++;
+        else if (st === 'check1') check1Count++;
+        else unverifiedCount++;
+        const meta = getVerificationMeta(st);
+        const ev = getEvidence(b.id, lawId);
+        const disc = getDiscrepancy(b, lawId);
+        if (disc) discrepancies.push({ brand: b.name, text: disc });
+        return `
+          <tr>
+            <td style="text-align:left;font-weight:600;">${escapeHtml(b.name)}</td>
+            <td><span class="verify-pill tone-${meta.tone}">${meta.label}</span></td>
+            <td>${ev && ev.bannerFound ? escapeHtml(ev.parityVerdict) : '—'}</td>
+            <td>${ev && ev.preConsentCookieCount !== undefined ? ev.preConsentCookieCount : '—'}</td>
+            <td><button type="button" class="btn btn-outline audit-row-btn" data-dc-open="${b.id}">Vérifier</button></td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    openModal(
+      `Protocole Double-Check — ${reg.flag} ${reg.code} (${reg.country})`,
+      `
+        <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:var(--ink-secondary);">
+          <div class="drawer-score-summary">
+            <div class="drawer-stat"><label>Double-Check ✓</label><strong style="color:var(--success)">${verifiedCount}/${state.brands.length}</strong></div>
+            <div class="drawer-stat"><label>Check 1 (Capture/DOM)</label><strong style="color:#1D5BBF">${check1Count}/${state.brands.length}</strong></div>
+            <div class="drawer-stat"><label>À vérifier</label><strong style="color:var(--ink-muted)">${unverifiedCount}/${state.brands.length}</strong></div>
+          </div>
+
+          ${
+            discrepancies.length
+              ? `<div class="discrepancy-alert"><strong>⚠️ ${discrepancies.length} écart(s) détecté(s) entre DOM mesuré et note manuelle :</strong><br/>${discrepancies.map((d) => `• <strong>${escapeHtml(d.brand)}</strong> : ${escapeHtml(d.text)}`).join('<br/>')}</div>`
+              : ''
+          }
+
+          <div>
+            <strong>Lancer la Passe 1 automatique (Chrome local + mesures CSS/DOM + captures PNG) :</strong>
+            <div class="cli-code-box">python3 scripts/double_check.py --law ${reg.code} --headed</div>
+            <p style="margin:4px 0 0;font-size:12px;color:var(--ink-muted);">
+              Le script ouvre chaque URL en profil vierge, capture la bannière dans <code>captures/${reg.code}/</code>, mesure exactement la taille, les couleurs et le contraste WCAG de chaque bouton, compte les cookies avant clic et met à jour <code>data/verified_audits.js</code>. Pour les pays hors France, activez d'abord votre VPN dans le pays cible.
+            </p>
+          </div>
+
+          <div class="table-wrapper">
+            <table class="heatmap-table">
+              <thead>
+                <tr>
+                  <th>Maison</th>
+                  <th>Statut</th>
+                  <th>Parité DOM</th>
+                  <th>Cookies avant clic</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `
+    );
+
+    document.querySelectorAll('[data-dc-open]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        closeModal();
+        openDrawer(btn.dataset.dcOpen);
+      });
+    });
   }
 
   function showCompareModal() {
@@ -1237,10 +1528,12 @@
 
     // Reset edits
     document.getElementById('btnResetEdits').addEventListener('click', () => {
-      if (!confirm('Réinitialiser tous les scores modifiés et les sites ajoutés aux valeurs initiales ?')) return;
+      if (!confirm('Réinitialiser tous les scores modifiés, captures importées et sites ajoutés aux valeurs initiales ?')) return;
       localStorage.removeItem(STORAGE_KEY);
       state.brands = cloneData(window.CMP_BRANDS);
       state.editedKeys = {};
+      state.verificationStages = { prada_GDPR: 'check1' };
+      state.customScreenshots = {};
       renderAll();
       if (state.drawerBrandId) renderDrawer();
     });
@@ -1260,6 +1553,7 @@
     document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
 
     // Top bar actions
+    document.getElementById('btnDoubleCheck').addEventListener('click', showDoubleCheckModal);
     document.getElementById('btnCompareAll').addEventListener('click', showCompareModal);
     document.getElementById('btnAddBrand').addEventListener('click', showAddBrandModal);
     document.getElementById('btnExportCsv').addEventListener('click', exportCurrentLawCsv);
