@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cmp_luxury_observatory_state_v1';
+  const STORAGE_KEY = 'cmp_luxury_observatory_state_v2';
   const THRESHOLD = 65;
 
   const REGULATIONS = window.CMP_REGULATIONS;
@@ -73,6 +73,33 @@
     const wording = sum(audit.wording);
     const global = Math.round((ux + wording) / 2);
     return { ux, wording, global };
+  }
+
+  function getDeductions(brand, lawId, lang) {
+    const reg = REGULATIONS[lawId];
+    const audit = brand.audits[lawId];
+    const items = [];
+    reg.uxCriteria.forEach((c, idx) => {
+      const lost = 20 - Number(audit.ux[idx] || 0);
+      if (lost > 0) {
+        items.push({
+          axis: 'UX',
+          lost,
+          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label)
+        });
+      }
+    });
+    reg.wordingCriteria.forEach((c, idx) => {
+      const lost = 20 - Number(audit.wording[idx] || 0);
+      if (lost > 0) {
+        items.push({
+          axis: 'W',
+          lost,
+          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label)
+        });
+      }
+    });
+    return items.sort((a, b) => b.lost - a.lost);
   }
 
   function getQuadrantInfo(ux, wording) {
@@ -433,6 +460,13 @@
       const groupEn = brand.group === 'Indépendant' ? 'Independent' : brand.group;
       const findingEn =
         (findingsEnMap[brand.id] && findingsEnMap[brand.id][state.activeLaw]) || audit.keyFinding;
+      const deductionsEn = getDeductions(brand, state.activeLaw, 'en');
+      const dedChipsHtml = deductionsEn.length
+        ? deductionsEn
+            .slice(0, 4)
+            .map((d) => `<span class="tt-ded-chip">${d.axis} −${d.lost} ${escapeHtml(d.label)}</span>`)
+            .join('')
+        : '<span class="tt-ded-chip perfect">No deductions (100/100)</span>';
 
       const showTip = (evt) => {
         tooltip.innerHTML = `
@@ -446,15 +480,17 @@
             <div class="tt-metric"><label>Wording</label><strong>${scores.wording}/100</strong></div>
             <div class="tt-metric"><label>Overall</label><strong>${scores.global}/100</strong></div>
           </div>
+          <div class="tt-rationale-label">Score rationale</div>
           <div class="tt-finding">${escapeHtml(findingEn)}</div>
+          <div class="tt-deductions">${dedChipsHtml}</div>
         `;
         tooltip.classList.remove('hidden');
 
         const rect = stage.getBoundingClientRect();
         let left = evt.clientX - rect.left + 16;
         let top = evt.clientY - rect.top - 24;
-        if (left + 280 > rect.width) left = evt.clientX - rect.left - 286;
-        if (top + 170 > rect.height) top = rect.height - 178;
+        if (left + 290 > rect.width) left = evt.clientX - rect.left - 296;
+        if (top + 220 > rect.height) top = rect.height - 228;
         if (top < 8) top = 8;
         if (left < 8) left = 8;
         tooltip.style.left = `${left}px`;
@@ -608,6 +644,20 @@
       .map((r, idx) => {
         const quad = getQuadrantInfo(r.ux, r.wording);
         const shortUrl = r.url.replace(/^https?:\/\/(www\.)?/, '');
+        const deductionsFr = getDeductions(r.brand, state.activeLaw, 'fr');
+        const dedHtml = deductionsFr.length
+          ? deductionsFr
+              .slice(0, 3)
+              .map(
+                (d) =>
+                  `<span class="ded-chip ${d.lost >= 10 ? 'severe' : ''}">${d.axis} −${d.lost} ${escapeHtml(d.label)}</span>`
+              )
+              .join('') +
+            (deductionsFr.length > 3
+              ? `<span class="ded-chip">+${deductionsFr.length - 3} autres</span>`
+              : '')
+          : '<span class="ded-chip perfect">Aucun point déduit</span>';
+
         return `
           <tr class="${r.brand.featured ? 'row-featured' : ''}">
             <td class="rank-num">#${idx + 1}</td>
@@ -640,7 +690,10 @@
             </td>
             <td><span class="global-pill tone-${quad.tone}">${r.global}</span></td>
             <td><span class="status-badge tone-${quad.tone}">${quad.label}</span></td>
-            <td class="finding-cell">${escapeHtml(r.audit.keyFinding)}</td>
+            <td class="finding-cell">
+              <div>${escapeHtml(r.audit.keyFinding)}</div>
+              <div class="deduction-chips">${dedHtml}</div>
+            </td>
             <td>
               <button type="button" class="btn btn-outline audit-row-btn" data-open-brand="${r.brand.id}">
                 Auditer
@@ -768,6 +821,16 @@
       `;
     };
 
+    const drawerDeductions = getDeductions(brand, lawId, 'fr');
+    const drawerDedHtml = drawerDeductions.length
+      ? drawerDeductions
+          .map(
+            (d) =>
+              `<span class="ded-chip ${d.lost >= 10 ? 'severe' : ''}">${d.axis} −${d.lost} pts · ${escapeHtml(d.label)}</span>`
+          )
+          .join('')
+      : '<span class="ded-chip perfect">Aucun point déduit — conformité maximale sur les 10 critères</span>';
+
     const body = document.getElementById('drawerBody');
     body.innerHTML = `
       <div class="drawer-score-summary">
@@ -783,6 +846,12 @@
           <label>Quadrant</label>
           <strong style="font-size:15px;display:block;margin-top:6px;color:${quad.color}">${quad.label}</strong>
         </div>
+      </div>
+
+      <div class="drawer-rationale-card">
+        <h4>Pourquoi cette note (${scores.global}/100) ?</h4>
+        <p>${escapeHtml(audit.keyFinding)}</p>
+        <div class="deduction-chips">${drawerDedHtml}</div>
       </div>
 
       <div class="banner-preview-box">
@@ -876,7 +945,7 @@
       .join('');
 
     openModal(
-      'Comparatif Global — Les 10 Maisons sur les 5 Législations',
+      'Comparatif Global — Les 10 Maisons sur les 6 Législations',
       `
         <p style="margin-top:0;color:var(--ink-secondary);font-size:13px;">
           Vue consolidée des scores globaux (UX &amp; Wording) par pays. Cliquez sur une cellule pour ouvrir l'audit détaillé de la maison dans la juridiction correspondante.
@@ -887,7 +956,7 @@
               <tr>
                 <th>Maison</th>
                 ${headerCols}
-                <th>Moy. 5 lois</th>
+                <th>Moy. 6 lois</th>
               </tr>
             </thead>
             <tbody>${bodyRows}</tbody>
@@ -953,6 +1022,10 @@
               <label for="fUrlLGPD">🇧🇷 URL Brésil (LGPD)</label>
               <input id="fUrlLGPD" type="url" placeholder="https://br.burberry.com/" />
             </div>
+            <div class="form-field full">
+              <label for="fUrlPIPL">🇨🇳 URL Chine (PIPL)</label>
+              <input id="fUrlPIPL" type="url" placeholder="https://www.burberry.cn/" />
+            </div>
           </div>
           <div class="form-actions">
             <button type="button" class="btn btn-ghost" id="btnCancelAdd">Annuler</button>
@@ -984,7 +1057,8 @@
         CPRA: document.getElementById('fUrlCPRA').value.trim() || frUrl,
         APPI: document.getElementById('fUrlAPPI').value.trim() || frUrl,
         PIPA: document.getElementById('fUrlPIPA').value.trim() || frUrl,
-        LGPD: document.getElementById('fUrlLGPD').value.trim() || frUrl
+        LGPD: document.getElementById('fUrlLGPD').value.trim() || frUrl,
+        PIPL: document.getElementById('fUrlPIPL').value.trim() || frUrl
       };
 
       const defaultAudit = () => ({
@@ -1017,7 +1091,8 @@
           CPRA: defaultAudit(),
           APPI: defaultAudit(),
           PIPA: defaultAudit(),
-          LGPD: defaultAudit()
+          LGPD: defaultAudit(),
+          PIPL: defaultAudit()
         }
       };
 
@@ -1047,6 +1122,7 @@
             <li><strong>APPI (Japon)</strong> — <em>Act on the Protection of Personal Information</em> Art. 26-2/31 sur les <em>Personally Referable Information</em> (PRI) + <em>Telecommunications Business Act</em> (TBA Art. 27-12, 外部送信規律).</li>
             <li><strong>PIPA (Corée du Sud)</strong> — Directive PIPC de janvier 2024 sur les données comportementales (행태정보) et <strong>amendement PIPA entré en vigueur le 11 septembre 2026</strong> portant les sanctions jusqu'à 10 % du CA annuel.</li>
             <li><strong>LGPD (Brésil — parfois notée « LGPR »)</strong> — <em>Lei nº 13.709/2018</em> (Art. 6, 8 &amp; 9) et <em>Guia Orientativo sobre Cookies</em> de l'ANPD (parité « Rejeitar Tudo » au 1er niveau, portugais natif, interdiction du consentement implicite).</li>
+            <li><strong>PIPL (Chine continentale)</strong> — <em>Personal Information Protection Law</em> (Art. 14, 17, 23, 29 &amp; 39), <strong>Mesures d'audit de conformité CAC</strong> (en vigueur depuis le 1er mai 2025) et standards <strong>TC260 / MIIT</strong> (consentement séparé « 单独同意 », chinois simplifié intégral, interdiction du consentement groupé et des dark patterns).</li>
           </ul>
           <p style="margin:0;padding:12px 14px;background:var(--gold-soft);border:1px solid rgba(181,148,91,0.45);border-radius:8px;color:var(--ink);">
             <strong>3. Vérification terrain &amp; Geo-IP :</strong><br/>

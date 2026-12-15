@@ -1,6 +1,6 @@
 # Privacy Auditor — Benchmark CMP UX & Wording (Luxe)
 
-Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 10 plus grandes maisons de luxe internationales (incluant **Van Cleef & Arpels**) sur **5 législations majeures** basées sur les textes les plus récents (2024–2026).
+Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 10 plus grandes maisons de luxe internationales (incluant **Van Cleef & Arpels**) sur **6 législations majeures** basées sur les textes les plus récents (2024–2026), avec justification transparente de chaque note et détail des points déduits.
 
 ## Législations & Pays couverts
 
@@ -11,6 +11,7 @@ Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 
 | **APPI** | Japon | PPC & MIC | APPI Art. 26-2/31 (*Personally Referable Information*) + *Telecommunications Business Act* (TBA Art. 27-12, 外部送信) |
 | **PIPA** | Corée du Sud | PIPC | Directive PIPC 2024 sur les données comportementales (행태정보) & Amendement PIPA du 11 sept. 2026 (jusqu'à 10 % du CA) |
 | **LGPD** | Brésil *(parfois notée LGPR)* | ANPD | LGPD Lei nº 13.709/2018 (Art. 6, 8 & 9) & *Guia Orientativo sobre Cookies* de l'ANPD |
+| **PIPL** | Chine | CAC, MIIT & TC260 | PIPL Art. 14/17/29/39 (单独同意), Mesures d'audit CAC (1er mai 2025) & standards TC260 |
 
 ## Maisons incluses (Panel de 10)
 

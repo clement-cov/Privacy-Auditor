@@ -254,11 +254,11 @@ a {
   display: inline-block;
 }
 
-/* ---------- Law Switcher (5 Regulations) ---------- */
+/* ---------- Law Switcher (6 Regulations) ---------- */
 .law-switcher {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 9px;
 }
 
 .law-btn {
@@ -266,12 +266,12 @@ a {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 12px 13px;
   cursor: pointer;
   transition: all 0.18s ease;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   position: relative;
   box-shadow: var(--shadow-sm);
 }
@@ -610,7 +610,38 @@ a {
 .tt-finding {
   font-size: 11.5px;
   line-height: 1.45;
-  color: rgba(248, 246, 241, 0.88);
+  color: rgba(248, 246, 241, 0.9);
+}
+
+.tt-rationale-label {
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #DEC394;
+  margin-bottom: 3px;
+}
+
+.tt-deductions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 7px;
+}
+
+.tt-ded-chip {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #F4E6C8;
+}
+
+.tt-ded-chip.perfect {
+  background: rgba(26, 107, 79, 0.35);
+  border-color: rgba(74, 179, 138, 0.5);
+  color: #B7F0D6;
 }
 
 .matrix-legend {
@@ -1118,8 +1149,66 @@ a {
 .finding-cell {
   font-size: 12px;
   color: var(--ink-secondary);
-  max-width: 270px;
-  line-height: 1.4;
+  min-width: 240px;
+  max-width: 320px;
+  line-height: 1.42;
+}
+
+.deduction-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.ded-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  border: 1px solid rgba(181, 105, 10, 0.22);
+  white-space: nowrap;
+}
+
+.ded-chip.severe {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border-color: rgba(180, 35, 24, 0.22);
+}
+
+.ded-chip.perfect {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: rgba(26, 107, 79, 0.22);
+}
+
+.drawer-rationale-card {
+  background: #FAF8F4;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.drawer-rationale-card h4 {
+  margin: 0 0 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--gold-dark);
+}
+
+.drawer-rationale-card p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  line-height: 1.48;
 }
 
 .audit-row-btn {
@@ -1556,6 +1645,9 @@ a {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1120px) {
+  .law-switcher {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
   .matrix-layout {
     grid-template-columns: 1fr;
   }
