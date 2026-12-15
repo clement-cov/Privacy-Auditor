@@ -597,7 +597,10 @@ def main():
     print(f"Chrome: {chrome_bin} ({'headed' if args.headed else 'headless=new'})\n")
 
     for b in brands:
-        url = b["urls"][args.law]
+        url = b["urls"].get(args.law)
+        if not url:
+            print(f"-> Skipping {b['name']} (not deployed for {args.law})", flush=True)
+            continue
         shot = CAPTURES_DIR / args.law / f"{b['id']}.png"
         print(f"-> Auditing {b['name']} [{url}] ...", flush=True)
         try:

@@ -1013,6 +1013,160 @@ window.CMP_BRANDS = [
         }
       }
     }
+  },
+
+  {
+    id: 'lecole-vca',
+    name: "L'ÉCOLE Van Cleef & Arpels",
+    shortName: "L'ÉCOLE VCA",
+    monogram: 'ÉC',
+    group: 'Richemont',
+    sector: 'École des Arts Joailliers (VCA)',
+    featured: false,
+    vcaEcosystem: true,
+    cmp: 'OneTrust',
+    brandColor: '#9A7B4F',
+    urls: {
+      GDPR: 'https://www.lecolevancleefarpels.com/fr',
+      CPRA: 'https://www.lecolevancleefarpels.com/en',
+      APPI: 'https://www.lecolevancleefarpels.com/ja',
+      PIPA: 'https://www.lecolevancleefarpels.com/ko',
+      LGPD: null,
+      PIPL: 'https://www.lecolevancleefarpels.com/zh'
+    },
+    audits: {
+      GDPR: {
+        ux: [20, 20, 20, 15, 15], // 90
+        wording: [20, 20, 15, 10, 20], // 85
+        keyFinding: 'Socle OneTrust Richemont équilibré au 1er niveau sur /fr ; liste des tiers & durée détaillées uniquement en 2e niveau (à confirmer en Double-Check).',
+        bannerMock: {
+          position: "Modale basse L'ÉCOLE (FR)",
+          text: "L'ÉCOLE, École des Arts Joailliers utilise des cookies pour le fonctionnement du site, la mesure d'audience et la personnalisation de votre visite.",
+          primaryCta: 'Tout accepter',
+          secondaryCta: 'Tout refuser',
+          tertiaryCta: 'Paramètres des cookies',
+          visualParity: 'equal'
+        }
+      },
+      CPRA: {
+        ux: [15, 15, 15, 15, 15], // 75
+        wording: [15, 20, 10, 20, 15], // 80
+        keyFinding: 'Version internationale /en accessible aux États-Unis ; mention GPC et lien CPPA Opt-Out dédiés à renforcer sur la couche US.',
+        bannerMock: {
+          position: "Bandeau L'ÉCOLE (/en — US)",
+          text: "L'ÉCOLE, School of Jewelry Arts uses cookies to operate the site, measure audience and improve your experience.",
+          primaryCta: 'Accept All',
+          secondaryCta: 'Reject All',
+          tertiaryCta: 'Cookie Settings',
+          visualParity: 'equal'
+        }
+      },
+      APPI: {
+        ux: [15, 10, 15, 15, 15], // 70
+        wording: [15, 10, 15, 20, 15], // 75
+        keyFinding: 'Version japonaise /ja soignée ; lien direct vers le tableau des transmissions externes TBA (外部送信) à remonter au 1er niveau.',
+        bannerMock: {
+          position: "Bandeau L'ÉCOLE (/ja — JP)",
+          text: 'レコール ジュエリーと宝飾芸術の学校では、サイトの機能提供および利用状況分析のためCookieを使用しています。',
+          primaryCta: 'すべて同意',
+          secondaryCta: 'すべて拒否',
+          tertiaryCta: 'Cookie設定',
+          visualParity: 'equal'
+        }
+      },
+      PIPA: {
+        ux: [15, 15, 20, 10, 15], // 75
+        wording: [15, 15, 10, 15, 15], // 70
+        keyFinding: 'Version coréenne /ko sans cookie wall ; mentions PIPA 2024–2026 sur les rôles éditeur/partenaires et bouton de retrait mobile à préciser.',
+        bannerMock: {
+          position: "Bandeau L'ÉCOLE (/ko — KR)",
+          text: '레콜 주얼리 예술 학교는 웹사이트 기능 및 방문 분석을 위해 쿠키를 사용합니다.',
+          primaryCta: '모두 동의',
+          secondaryCta: '모두 거부',
+          tertiaryCta: '쿠키 설정',
+          visualParity: 'equal'
+        }
+      },
+      LGPD: null,
+      PIPL: {
+        ux: [15, 20, 20, 15, 15], // 85
+        wording: [20, 15, 15, 15, 15], // 80
+        keyFinding: 'Version chinoise /zh (campus Shanghai) complète en chinois simplifié ; consentement séparé (单独同意) et notice transferts hors Chine à renforcer au N1.',
+        bannerMock: {
+          position: "Bandeau L'ÉCOLE (/zh — CN)",
+          text: 'L’ÉCOLE珠宝艺术中心使用Cookie以保障网站运行及分析访问数据，您可随时调整Cookie偏好。',
+          primaryCta: '全部同意',
+          secondaryCta: '全部拒绝',
+          tertiaryCta: 'Cookie设置',
+          visualParity: 'equal'
+        }
+      }
+    }
+  },
+
+  {
+    id: 'dance-reflections',
+    name: 'Dance Reflections (VCA)',
+    shortName: 'Dance Reflections',
+    monogram: 'DR',
+    group: 'Richemont',
+    sector: 'Programme Culturel & Danse (VCA)',
+    featured: false,
+    vcaEcosystem: true,
+    cmp: 'OneTrust',
+    brandColor: '#7C6A53',
+    urls: {
+      GDPR: 'https://www.dancereflections-vancleefarpels.com/fr',
+      CPRA: 'https://www.dancereflections-vancleefarpels.com/en',
+      APPI: null,
+      PIPA: null,
+      LGPD: null,
+      PIPL: 'https://dancereflections.vancleefarpels.cn/'
+    },
+    audits: {
+      GDPR: {
+        ux: [20, 20, 20, 15, 15], // 90
+        wording: [20, 20, 15, 15, 20], // 90
+        keyFinding: 'Site institutionnel /fr propre sous OneTrust avec parité CTA et lien « Gestion des cookies » en pied de page (à confirmer par capture DOM).',
+        bannerMock: {
+          position: 'Modale Dance Reflections (/fr)',
+          text: 'Dance Reflections by Van Cleef & Arpels utilise des cookies pour assurer le bon fonctionnement du site, mesurer son audience et afficher des contenus multimédias.',
+          primaryCta: 'Tout accepter',
+          secondaryCta: 'Tout refuser',
+          tertiaryCta: 'Préférences cookies',
+          visualParity: 'equal'
+        }
+      },
+      CPRA: {
+        ux: [15, 15, 10, 15, 15], // 70
+        wording: [15, 15, 10, 20, 15], // 75
+        keyFinding: 'Portail global /en accessible US : lien « Cookie preferences » présent, mais icône « Your Privacy Choices » et confirmation GPC à expliciter.',
+        bannerMock: {
+          position: 'Bandeau Dance Reflections (/en)',
+          text: 'Dance Reflections by Van Cleef & Arpels uses cookies for site functionality, analytics, and embedded video content.',
+          primaryCta: 'Accept All',
+          secondaryCta: 'Reject All',
+          tertiaryCta: 'Cookie Preferences',
+          visualParity: 'equal'
+        }
+      },
+      APPI: null,
+      PIPA: null,
+      LGPD: null,
+      PIPL: {
+        ux: [15, 15, 20, 15, 15], // 80
+        wording: [20, 15, 15, 15, 15], // 80
+        keyFinding: 'Portail dédié Chine (dancereflections.vancleefarpels.cn) en chinois simplifié sans consent wall ; mentions Art. 17 & consentement séparé à affiner.',
+        bannerMock: {
+          position: 'Bandeau dancereflections.vancleefarpels.cn (CN)',
+          text: '梵克雅宝Dance Reflections使用Cookie以保障网站运行、分析访问情况及播放视频内容，您可自由管理授权。',
+          primaryCta: '全部同意',
+          secondaryCta: '仅必要Cookie',
+          tertiaryCta: 'Cookie设置',
+          visualParity: 'equal'
+        }
+      }
+    }
   }
 ];
 
@@ -1096,5 +1250,17 @@ window.CMP_FINDINGS_EN = {
     PIPA: 'No cookie wall, but no Layer-1 reject (−10), preference center partially in English (−10), and generic behavioral notice (−10).',
     LGPD: 'Missing Layer-1 "Rejeitar tudo" (−10), subtle revocation link (−10), and technical subcategories partially left in English (−10).',
     PIPL: 'Simplified Chinese saintlaurent.cn with no consent wall; deductions for missing separate consent and Layer-1 cross-border notice.'
+  },
+  'lecole-vca': {
+    GDPR: 'Balanced Richemont OneTrust Layer-1 on /fr; vendor list & retention detailed only on Layer 2 (pending DOM capture double-check).',
+    CPRA: 'Global /en portal accessible in US; CPPA "Your Privacy Choices" link and GPC confirmation notice should be strengthened.',
+    APPI: 'Polished Japanese /ja portal; direct Layer-1 link to TBA external transmission table should be surfaced.',
+    PIPA: 'Korean /ko portal with no cookie wall; PIPA 2024–2026 publisher/partner roles and mobile opt-out link can be clearer.',
+    PIPL: 'Shanghai /zh portal in full Simplified Chinese; Layer-1 separate consent (单独同意) & cross-border notice can be strengthened.'
+  },
+  'dance-reflections': {
+    GDPR: 'Clean institutional /fr site on OneTrust with CTA parity and footer revocation link (pending live DOM capture).',
+    CPRA: 'Global /en portal accessible in US: Cookie preferences link present, but CPPA opt-out icon & GPC confirmation should be added.',
+    PIPL: 'Dedicated China portal (dancereflections.vancleefarpels.cn) in Simplified Chinese without consent wall; Art. 17 & separate consent can be refined.'
   }
 };

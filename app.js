@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cmp_luxury_observatory_state_v3';
+  const STORAGE_KEY = 'cmp_luxury_observatory_state_v4';
   const THRESHOLD = 65;
 
   const REGULATIONS = window.CMP_REGULATIONS;
@@ -127,6 +127,14 @@
     return arr.reduce((acc, v) => acc + Number(v || 0), 0);
   }
 
+  function hasLawVersion(brand, lawId) {
+    return Boolean(brand && brand.urls && brand.urls[lawId] && brand.audits && brand.audits[lawId]);
+  }
+
+  function getAvailableBrands(lawId) {
+    return state.brands.filter((b) => hasLawVersion(b, lawId));
+  }
+
   function getBrandScores(brand, lawId) {
     const audit = brand.audits[lawId];
     const ux = sum(audit.ux);
@@ -138,24 +146,35 @@
   function getDeductions(brand, lawId, lang) {
     const reg = REGULATIONS[lawId];
     const audit = brand.audits[lawId];
+    if (!audit) return [];
     const items = [];
     reg.uxCriteria.forEach((c, idx) => {
-      const lost = 20 - Number(audit.ux[idx] || 0);
+      const score = Number(audit.ux[idx] || 0);
+      const lost = 20 - score;
       if (lost > 0) {
         items.push({
           axis: 'UX',
+          score,
           lost,
-          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label)
+          ref: c.ref,
+          fullLabel: c.label,
+          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label),
+          recommendation: c.recommendation || ''
         });
       }
     });
     reg.wordingCriteria.forEach((c, idx) => {
-      const lost = 20 - Number(audit.wording[idx] || 0);
+      const score = Number(audit.wording[idx] || 0);
+      const lost = 20 - score;
       if (lost > 0) {
         items.push({
           axis: 'W',
+          score,
           lost,
-          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label)
+          ref: c.ref,
+          fullLabel: c.label,
+          label: lang === 'en' ? (c.shortLabelEn || c.label) : (c.shortLabel || c.label),
+          recommendation: c.recommendation || ''
         });
       }
     });
@@ -228,10 +247,12 @@
     const container = document.getElementById('lawSwitcher');
     container.innerHTML = LAW_ORDER.map((lawId) => {
       const reg = REGULATIONS[lawId];
-      const avgGlobal = Math.round(
-        state.brands.reduce((acc, b) => acc + getBrandScores(b, lawId).global, 0) /
-          state.brands.length
-      );
+      const avail = getAvailableBrands(lawId);
+      const avgGlobal = avail.length
+        ? Math.round(
+            avail.reduce((acc, b) => acc + getBrandScores(b, lawId).global, 0) / avail.length
+          )
+        : 0;
       const isActive = state.activeLaw === lawId;
       const aliasTag = reg.aliasNote ? ` · <span style="opacity:0.75;font-weight:400;">ex-LGPR</span>` : '';
       return `
@@ -249,7 +270,7 @@
             </span>
             <span class="law-btn-avg">${avgGlobal}/100</span>
           </div>
-          <div class="law-btn-country">${escapeHtml(reg.country)}</div>
+          <div class="law-btn-country">${escapeHtml(reg.country)} · ${avail.length} sites</div>
           <div class="law-btn-model">${escapeHtml(reg.consentModel)}</div>
         </button>
       `;
@@ -300,7 +321,7 @@
   function renderMatrix() {
     const reg = REGULATIONS[state.activeLaw];
     const countryEn = reg.countryEn || reg.country;
-    const FONT = "'Century Gothic', CenturyGothic, AppleGothic, sans-serif";
+    const FONT = "'Century Gothic', 'Jost', 'Avenir Next', 'Futura', sans-serif";
     const findingsEnMap = window.CMP_FINDINGS_EN || {};
 
     document.getElementById('matrixTitle').textContent = `Compliance Matrix — ${reg.code} (${countryEn})`;
@@ -319,8 +340,8 @@
     const tx = xScale(THRESHOLD);
     const ty = yScale(THRESHOLD);
 
-    // Compute visible brands and averages
-    const allWithScores = state.brands.map((b) => {
+    // Compute visible brands (only those deployed in this country) and averages
+    const allWithScores = getAvailableBrands(state.activeLaw).map((b) => {
       const scores = getBrandScores(b, state.activeLaw);
       const matchesGroup = state.activeGroup === 'ALL' || b.group === state.activeGroup;
       return { brand: b, ...scores, matchesGroup };
@@ -455,23 +476,28 @@
       <text x="${pad.left + plotW + 24}" y="${ay + 3.5}" text-anchor="middle" fill="#8C6E3A" font-family="${FONT}" font-size="10.5" font-weight="700">${Math.round(avgUx)}</text>
     `;
 
-    // Brand nodes (render Van Cleef & Arpels last so it sits on top)
-    const sortedForPaint = [...positioned].sort((a, b) => (a.brand.featured ? 1 : 0) - (b.brand.featured ? 1 : 0));
+    // Brand nodes (render VCA ecosystem last so they sit on top)
+    const sortedForPaint = [...positioned].sort(
+      (a, b) =>
+        ((a.brand.featured ? 2 : a.brand.vcaEcosystem ? 1 : 0) -
+          (b.brand.featured ? 2 : b.brand.vcaEcosystem ? 1 : 0))
+    );
 
     const nodesSvg = sortedForPaint
       .map((p) => {
         const q = getQuadrantInfo(p.ux, p.wording);
         const isVca = p.brand.featured && state.spotlightVca;
-        const fill = isVca ? '#B5945B' : q.color;
-        const r = isVca ? 14.5 : 12.5;
+        const isVcaEco = p.brand.vcaEcosystem && state.spotlightVca;
+        const fill = isVca ? '#B5945B' : isVcaEco ? '#9A7B4F' : q.color;
+        const r = isVca ? 14.5 : isVcaEco ? 13.5 : 12.5;
         const dimmedClass = p.matchesGroup ? '' : 'dimmed';
 
         return `
           <g class="brand-node ${dimmedClass}" data-brand-id="${p.brand.id}" tabindex="0" role="button" aria-label="${escapeHtml(p.brand.name)}: Visual UX ${p.ux}/100, Wording ${p.wording}/100">
             ${
-              isVca
-                ? `<circle cx="${p.cx}" cy="${p.cy}" r="${r + 7}" fill="#B5945B" fill-opacity="0.18" />
-                   <circle cx="${p.cx}" cy="${p.cy}" r="${r + 3.5}" fill="none" stroke="#B5945B" stroke-width="1.5" stroke-dasharray="3 2" />`
+              isVca || isVcaEco
+                ? `<circle cx="${p.cx}" cy="${p.cy}" r="${r + 7}" fill="#B5945B" fill-opacity="${isVca ? 0.18 : 0.12}" />
+                   <circle cx="${p.cx}" cy="${p.cy}" r="${r + 3.5}" fill="none" stroke="#B5945B" stroke-width="${isVca ? 1.5 : 1.1}" stroke-dasharray="3 2" />`
                 : ''
             }
             <circle class="node-circle" cx="${p.cx}" cy="${p.cy}" r="${r}" fill="${fill}" stroke="#FFFFFF" stroke-width="2.2" />
@@ -573,7 +599,7 @@
   /* ---------- Render KPIs, VCA Spotlight & Active Criteria ---------- */
   function renderSidePanel() {
     const reg = REGULATIONS[state.activeLaw];
-    const scored = state.brands
+    const scored = getAvailableBrands(state.activeLaw)
       .map((b) => ({ brand: b, ...getBrandScores(b, state.activeLaw) }))
       .sort((a, b) => b.global - a.global || b.ux - a.ux);
 
@@ -659,7 +685,10 @@
 
     const q = state.searchQuery.trim().toLowerCase();
 
-    let rows = state.brands.map((brand) => {
+    const available = getAvailableBrands(state.activeLaw);
+    const unavailable = state.brands.filter((b) => !hasLawVersion(b, state.activeLaw));
+
+    let rows = available.map((brand) => {
       const scores = getBrandScores(brand, state.activeLaw);
       const url = brand.urls[state.activeLaw];
       const audit = brand.audits[state.activeLaw];
@@ -721,8 +750,13 @@
               : '')
           : '<span class="ded-chip perfect">Aucun point déduit</span>';
 
+        const topReco = deductionsFr[0];
+        const recoPreviewHtml = topReco && topReco.recommendation
+          ? `<div class="table-reco-preview"><span class="table-reco-count">Action prioritaire (+${topReco.lost} pts) :</span> ${escapeHtml(topReco.recommendation)}${deductionsFr.length > 1 ? ` <em>(+${deductionsFr.length - 1} autre${deductionsFr.length > 2 ? 's' : ''} dans l'audit)</em>` : ''}</div>`
+          : '';
+
         return `
-          <tr class="${r.brand.featured ? 'row-featured' : ''}">
+          <tr class="${r.brand.featured || r.brand.vcaEcosystem ? 'row-featured' : ''}">
             <td class="rank-num">#${idx + 1}</td>
             <td>
               <div class="brand-cell">
@@ -730,7 +764,7 @@
                 <div>
                   <div class="brand-name-main">
                     ${escapeHtml(r.brand.name)}
-                    ${r.brand.featured ? '<span class="star-badge">Clé</span>' : ''}
+                    ${r.brand.featured ? '<span class="star-badge">Clé</span>' : r.brand.vcaEcosystem ? '<span class="star-badge">Écosystème VCA</span>' : ''}
                   </div>
                   <div class="brand-group-sub">${escapeHtml(r.brand.group)} · ${escapeHtml(r.brand.sector)}</div>
                 </div>
@@ -761,6 +795,7 @@
             <td class="finding-cell">
               <div>${escapeHtml(r.audit.keyFinding)}</div>
               <div class="deduction-chips">${dedHtml}</div>
+              ${recoPreviewHtml}
             </td>
             <td>
               <button type="button" class="btn btn-outline audit-row-btn" data-open-brand="${r.brand.id}">
@@ -771,6 +806,23 @@
         `;
       })
       .join('');
+
+    // Show subtle note below table if some sites are not deployed in this jurisdiction
+    let unavailNoteEl = document.getElementById('unavailableSitesNote');
+    if (!unavailNoteEl) {
+      unavailNoteEl = document.createElement('div');
+      unavailNoteEl.id = 'unavailableSitesNote';
+      unavailNoteEl.className = 'unavailable-note hidden';
+      tbody.closest('.table-section').appendChild(unavailNoteEl);
+    }
+    if (unavailable.length) {
+      unavailNoteEl.classList.remove('hidden');
+      unavailNoteEl.innerHTML = `<strong>Versions non déployées pour ${escapeHtml(reg.country)} (${reg.code}) :</strong> ${unavailable
+        .map((b) => escapeHtml(b.name))
+        .join(', ')} — exclus de cette matrice afin de ne benchmarker que les bannières réellement disponibles dans ce pays.`;
+    } else {
+      unavailNoteEl.classList.add('hidden');
+    }
 
     tbody.querySelectorAll('[data-open-brand]').forEach((btn) => {
       btn.addEventListener('click', () => openDrawer(btn.dataset.openBrand));
@@ -796,7 +848,13 @@
     const brand = state.brands.find((b) => b.id === state.drawerBrandId);
     if (!brand) return;
 
-    const lawId = state.activeLaw;
+    let lawId = state.activeLaw;
+    if (!hasLawVersion(brand, lawId)) {
+      const firstAvail = LAW_ORDER.find((id) => hasLawVersion(brand, id));
+      if (!firstAvail) return;
+      lawId = firstAvail;
+      state.activeLaw = firstAvail;
+    }
     const reg = REGULATIONS[lawId];
     const audit = brand.audits[lawId];
     const scores = getBrandScores(brand, lawId);
@@ -813,10 +871,18 @@
     urlLink.textContent = `${reg.flag} ${url} ↗`;
     urlLink.href = url;
 
-    // Law switcher tabs inside drawer
+    // Law switcher tabs inside drawer (disable unavailable jurisdictions)
     const tabWrap = document.getElementById('drawerLawTabs');
     tabWrap.innerHTML = LAW_ORDER.map((id) => {
       const r = REGULATIONS[id];
+      const avail = hasLawVersion(brand, id);
+      if (!avail) {
+        return `
+          <button type="button" class="drawer-law-btn" disabled style="opacity:0.42;cursor:not-allowed;" title="Non déployé pour ${escapeHtml(r.country)}">
+            ${r.flag} ${r.code} (N/A)
+          </button>
+        `;
+      }
       const s = getBrandScores(brand, id);
       return `
         <button type="button" class="drawer-law-btn ${id === lawId ? 'active' : ''}" data-drawer-law="${id}">
@@ -881,6 +947,11 @@
                       `;
                     }).join('')}
                   </div>
+                  ${
+                    val < 20 && c.recommendation
+                      ? `<div class="criterion-reco-box"><strong>Recommandation (+${20 - val} pts) :</strong> ${escapeHtml(c.recommendation)}</div>`
+                      : ''
+                  }
                 </div>
               `;
             })
@@ -1037,6 +1108,39 @@
         <div class="deduction-chips">${drawerDedHtml}</div>
       </div>
 
+      ${
+        drawerDeductions.length
+          ? `
+            <div class="reco-plan-card">
+              <h4>
+                <span>Plan d'action — Recommandations prioritaires</span>
+                <span class="mono-tag">${drawerDeductions.length} action${drawerDeductions.length > 1 ? 's' : ''}</span>
+              </h4>
+              <ul class="reco-list">
+                ${drawerDeductions
+                  .map(
+                    (d) => `
+                  <li class="reco-item">
+                    <div class="reco-item-head">
+                      <strong>[${d.axis}] ${escapeHtml(d.fullLabel)} (${d.score}/20)</strong>
+                      <span class="reco-gain">+${d.lost} pts</span>
+                    </div>
+                    <div>${escapeHtml(d.recommendation)}</div>
+                  </li>
+                `
+                  )
+                  .join('')}
+              </ul>
+            </div>
+          `
+          : `
+            <div class="reco-plan-card">
+              <h4><span>Plan d'action</span><span class="mono-tag">100/100</span></h4>
+              <div style="font-size:12px;color:var(--success);">Conformité maximale atteinte sur les 10 critères ${reg.code} — aucune action corrective requise.</div>
+            </div>
+          `
+      }
+
       ${visualProofBlock}
       ${domProofHtml}
 
@@ -1127,12 +1231,13 @@
   function showDoubleCheckModal() {
     const lawId = state.activeLaw;
     const reg = REGULATIONS[lawId];
+    const availBrands = getAvailableBrands(lawId);
     let verifiedCount = 0;
     let check1Count = 0;
     let unverifiedCount = 0;
     const discrepancies = [];
 
-    const rowsHtml = state.brands
+    const rowsHtml = availBrands
       .map((b) => {
         const st = getVerificationStage(b.id, lawId);
         if (st === 'verified') verifiedCount++;
@@ -1159,9 +1264,9 @@
       `
         <div style="display:flex;flex-direction:column;gap:14px;font-size:13px;color:var(--ink-secondary);">
           <div class="drawer-score-summary">
-            <div class="drawer-stat"><label>Double-Check ✓</label><strong style="color:var(--success)">${verifiedCount}/${state.brands.length}</strong></div>
-            <div class="drawer-stat"><label>Check 1 (Capture/DOM)</label><strong style="color:#1D5BBF">${check1Count}/${state.brands.length}</strong></div>
-            <div class="drawer-stat"><label>À vérifier</label><strong style="color:var(--ink-muted)">${unverifiedCount}/${state.brands.length}</strong></div>
+            <div class="drawer-stat"><label>Double-Check ✓</label><strong style="color:var(--success)">${verifiedCount}/${availBrands.length}</strong></div>
+            <div class="drawer-stat"><label>Check 1 (Capture/DOM)</label><strong style="color:#1D5BBF">${check1Count}/${availBrands.length}</strong></div>
+            <div class="drawer-stat"><label>À vérifier</label><strong style="color:var(--ink-muted)">${unverifiedCount}/${availBrands.length}</strong></div>
           </div>
 
           ${
@@ -1210,9 +1315,14 @@
     const bodyRows = state.brands
       .map((b) => {
         let totalSum = 0;
+        let availCount = 0;
         const cells = LAW_ORDER.map((lawId) => {
+          if (!hasLawVersion(b, lawId)) {
+            return `<td><span class="verify-pill tone-neutral" title="Non déployé dans ce pays">N/A</span></td>`;
+          }
           const s = getBrandScores(b, lawId);
           totalSum += s.global;
+          availCount++;
           const q = getQuadrantInfo(s.ux, s.wording);
           return `
             <td>
@@ -1224,19 +1334,24 @@
           `;
         }).join('');
 
-        const avg5 = Math.round(totalSum / LAW_ORDER.length);
+        const avgAvail = availCount ? Math.round(totalSum / availCount) : 0;
+        const badge = b.featured
+          ? '<span class="star-badge">Clé</span>'
+          : b.vcaEcosystem
+          ? '<span class="star-badge">Écosystème VCA</span>'
+          : '';
         return `
-          <tr class="${b.featured ? 'row-featured' : ''}">
-            <td>${escapeHtml(b.name)} ${b.featured ? '<span class="star-badge">Clé</span>' : ''}</td>
+          <tr class="${b.featured || b.vcaEcosystem ? 'row-featured' : ''}">
+            <td>${escapeHtml(b.name)} ${badge}</td>
             ${cells}
-            <td><strong style="font-family:var(--font-mono);font-size:14px;">${avg5}</strong></td>
+            <td><strong style="font-family:var(--font-mono);font-size:14px;">${avgAvail}</strong><br/><small style="color:var(--ink-muted)">${availCount}/6 pays</small></td>
           </tr>
         `;
       })
       .join('');
 
     openModal(
-      'Comparatif Global — Les 10 Maisons sur les 6 Législations',
+      `Comparatif Global — Les ${state.brands.length} Sites sur les 6 Législations`,
       `
         <p style="margin-top:0;color:var(--ink-secondary);font-size:13px;">
           Vue consolidée des scores globaux (UX &amp; Wording) par pays. Cliquez sur une cellule pour ouvrir l'audit détaillé de la maison dans la juridiction correspondante.
@@ -1435,17 +1550,23 @@
       'Secteur',
       'URL Analysee',
       'CMP',
+      'Statut Double-Check',
       'Score UX (/100)',
       'Score Wording (/100)',
       'Score Global (/100)',
       'Quadrant',
-      'Diagnostic Cle'
+      'Raison de la note',
+      'Recommandations actionnables'
     ];
 
     const lines = [headers.join(';')];
-    state.brands.forEach((b) => {
+    getAvailableBrands(state.activeLaw).forEach((b) => {
       const s = getBrandScores(b, state.activeLaw);
       const q = getQuadrantInfo(s.ux, s.wording);
+      const vMeta = getVerificationMeta(getVerificationStage(b.id, state.activeLaw));
+      const recos = getDeductions(b, state.activeLaw, 'fr')
+        .map((d) => `[${d.axis} +${d.lost} pts - ${d.label}] ${d.recommendation}`)
+        .join(' | ');
       const row = [
         reg.code,
         reg.country,
@@ -1454,11 +1575,13 @@
         b.sector,
         b.urls[state.activeLaw],
         b.cmp,
+        vMeta.label,
         s.ux,
         s.wording,
         s.global,
         q.label,
-        b.audits[state.activeLaw].keyFinding
+        b.audits[state.activeLaw].keyFinding,
+        recos || 'Conformite maximale (aucune action requise)'
       ].map((val) => `"${String(val).replace(/"/g, '""')}"`);
       lines.push(row.join(';'));
     });
@@ -1473,8 +1596,9 @@
 
   /* ---------- Update Filter Counts ---------- */
   function updateGroupChipCounts() {
-    const counts = { ALL: state.brands.length };
-    state.brands.forEach((b) => {
+    const avail = getAvailableBrands(state.activeLaw);
+    const counts = { ALL: avail.length };
+    avail.forEach((b) => {
       counts[b.group] = (counts[b.group] || 0) + 1;
     });
     document.querySelectorAll('#groupFilters .filter-chip').forEach((chip) => {
