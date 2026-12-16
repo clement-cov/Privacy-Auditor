@@ -28,15 +28,15 @@ Outil interactif d'analyse et de benchmark des bannières cookies (**CMP**) des 
 
 *(Vous pouvez également ajouter n'importe quelle autre marque via le bouton « Ajouter un site ».)*
 
-## Lancer l'outil
+## Lancer l'outil (mode Crawl en direct)
 
-- **Directement dans le navigateur** : ouvrez `index.html` (fonctionne hors-ligne sans installation).
-- **Ou via un serveur local** :
-  ```bash
-  cd Privacy-Auditor
-  python3 -m http.server 8080
-  ```
-  Puis ouvrez `http://localhost:8080`.
+```bash
+cd Privacy-Auditor
+python3 server.py
+```
+Puis ouvrez `http://localhost:8080` : le bouton **« Actualiser l'audit (Crawl) »** (protégé par une popup de confirmation de sécurité) pilote directement votre Google Chrome local pour capturer Niveau 1, Niveau 2 (Préférences) et pied de page, mesurer objectivement le DOM/CSS et joindre les captures réelles à chaque point de l'audit.
+
+*(Ouverture statique hors-ligne toujours possible via `index.html`, sans le crawl en direct.)*
 
 ## Protocole Double-Check (captures réelles & mesures DOM/CSS)
 

@@ -32,6 +32,10 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="btnRunCrawl" class="btn btn-crawl" title="Relancer un crawl réel des sites pour actualiser les preuves, captures et notes">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          Actualiser l'audit (Crawl)
+        </button>
         <button type="button" id="btnDoubleCheck" class="btn btn-ghost" title="Protocole et suivi du Double-Check (captures réelles & mesures DOM)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
           Double-Check
@@ -257,6 +261,13 @@
       </div>
       <div id="modalBody" class="modal-body"></div>
     </div>
+  </div>
+
+  <!-- Image Lightbox for zooming criterion screenshots -->
+  <div id="lightboxOverlay" class="lightbox-overlay hidden" role="dialog" aria-modal="true" aria-label="Capture agrandie">
+    <button type="button" id="btnCloseLightbox" class="lightbox-close" aria-label="Fermer l'image">×</button>
+    <img id="lightboxImg" src="" alt="Capture agrandie" />
+    <div id="lightboxCaption" class="lightbox-caption"></div>
   </div>
 
   <!-- Scripts (works both via local server and direct file:// open) -->

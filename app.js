@@ -5,13 +5,13 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'cmp_luxury_observatory_state_v4';
+  const STORAGE_KEY = 'cmp_luxury_observatory_state_v5';
   const THRESHOLD = 65;
 
   const REGULATIONS = window.CMP_REGULATIONS;
   const LAW_ORDER = window.CMP_REGULATION_ORDER;
   const SCORE_LEVELS = window.CMP_SCORE_LEVELS;
-  const VERIFIED_EVIDENCE = window.CMP_VERIFIED_AUDITS || {};
+  let VERIFIED_EVIDENCE = cloneData(window.CMP_VERIFIED_AUDITS || {});
 
   // Deep clone baseline brands so user edits can be cleanly reset
   function cloneData(obj) {
@@ -26,7 +26,8 @@
           brands: cloneData(window.CMP_BRANDS),
           editedKeys: {},
           verificationStages: { prada_GDPR: 'check1' },
-          customScreenshots: {}
+          customScreenshots: {},
+          criterionScreenshots: {}
         };
       }
       const parsed = JSON.parse(raw);
@@ -35,21 +36,24 @@
           brands: cloneData(window.CMP_BRANDS),
           editedKeys: {},
           verificationStages: { prada_GDPR: 'check1' },
-          customScreenshots: {}
+          customScreenshots: {},
+          criterionScreenshots: {}
         };
       }
       return {
         brands: parsed.brands,
         editedKeys: parsed.editedKeys || {},
         verificationStages: parsed.verificationStages || { prada_GDPR: 'check1' },
-        customScreenshots: parsed.customScreenshots || {}
+        customScreenshots: parsed.customScreenshots || {},
+        criterionScreenshots: parsed.criterionScreenshots || {}
       };
     } catch (e) {
       return {
         brands: cloneData(window.CMP_BRANDS),
         editedKeys: {},
         verificationStages: { prada_GDPR: 'check1' },
-        customScreenshots: {}
+        customScreenshots: {},
+        criterionScreenshots: {}
       };
     }
   }
@@ -61,6 +65,7 @@
     editedKeys: persisted.editedKeys,
     verificationStages: persisted.verificationStages,
     customScreenshots: persisted.customScreenshots,
+    criterionScreenshots: persisted.criterionScreenshots,
     activeLaw: 'GDPR',
     activeGroup: 'ALL',
     activeCriteriaTab: 'ux',
@@ -69,7 +74,8 @@
     sortBy: 'global_desc',
     drawerBrandId: null,
     matrixExpanded: false,
-    matrixScale: 'log'
+    matrixScale: 'log',
+    crawlPollTimer: null
   };
 
   function saveState() {
@@ -80,13 +86,67 @@
           brands: state.brands,
           editedKeys: state.editedKeys,
           verificationStages: state.verificationStages,
-          customScreenshots: state.customScreenshots
+          customScreenshots: state.customScreenshots,
+          criterionScreenshots: state.criterionScreenshots
         })
       );
     } catch (e) {
       // ignore quota errors
     }
     updateResetButtonVisibility();
+  }
+
+  function applyVerifiedEvidenceToState(evMap, forceOverwrite) {
+    if (!evMap || typeof evMap !== 'object') return;
+    Object.keys(evMap).forEach((key) => {
+      const ev = evMap[key];
+      if (!ev || !ev.bannerFound) return;
+      const sepIdx = key.lastIndexOf('_');
+      if (sepIdx === -1) return;
+      const brandId = key.slice(0, sepIdx);
+      const lawId = key.slice(sepIdx + 1);
+      const brand = state.brands.find((b) => b.id === brandId);
+      if (!brand || !brand.audits || !brand.audits[lawId]) return;
+
+      if (forceOverwrite || !state.editedKeys[key]) {
+        if (Array.isArray(ev.uxScoresMeasured) && ev.uxScoresMeasured.length === 5) {
+          brand.audits[lawId].ux = ev.uxScoresMeasured.slice();
+        }
+        if (Array.isArray(ev.wordingScoresMeasured) && ev.wordingScoresMeasured.length === 5) {
+          brand.audits[lawId].wording = ev.wordingScoresMeasured.slice();
+        }
+        if (ev.parityNotes) {
+          brand.audits[lawId].keyFinding = `[Crawl vérifié · ${ev.cmpDetected || brand.cmp}] ${ev.parityNotes}`;
+        }
+        if (ev.cmpDetected && ev.cmpDetected !== 'Unknown / Custom') {
+          brand.cmp = ev.cmpDetected;
+        }
+      }
+      if (state.verificationStages[key] !== 'verified') {
+        state.verificationStages[key] = 'check1';
+      }
+    });
+  }
+
+  function getCriterionEvidence(brandId, lawId, type, idx) {
+    const ev = getEvidence(brandId, lawId);
+    if (!ev || !ev.criteriaEvidence || !Array.isArray(ev.criteriaEvidence[type])) return null;
+    return ev.criteriaEvidence[type][idx] || null;
+  }
+
+  function openLightbox(src, caption) {
+    const ov = document.getElementById('lightboxOverlay');
+    const img = document.getElementById('lightboxImg');
+    const cap = document.getElementById('lightboxCaption');
+    if (!ov || !img) return;
+    img.src = src;
+    if (cap) cap.textContent = caption || '';
+    ov.classList.remove('hidden');
+  }
+
+  function closeLightbox() {
+    const ov = document.getElementById('lightboxOverlay');
+    if (ov) ov.classList.add('hidden');
   }
 
   function getEvidence(brandId, lawId) {
@@ -949,6 +1009,66 @@
           ${criteriaList
             .map((c, idx) => {
               const val = currentValues[idx];
+              const cEv = getCriterionEvidence(brand.id, lawId, type, idx);
+              const shotKey = `${brand.id}_${lawId}_${c.id}`;
+              const specificShot = state.criterionScreenshots[shotKey];
+              const autoShot = cEv && cEv.screenshot ? `${cEv.screenshot}?t=${encodeURIComponent(evidence && evidence.capturedAt || '1')}` : null;
+              const fallbackBrandShot = state.customScreenshots[editKey] || (evidence && evidence.screenshotPath ? `${evidence.screenshotPath}?t=${encodeURIComponent(evidence.capturedAt || '1')}` : null);
+              const finalShot = specificShot || autoShot || fallbackBrandShot;
+
+              // Concrete issue text & tone
+              let concreteTone = 'tone-unverified';
+              let concreteBadge = 'Non crawlé · Estimation';
+              let concreteText = '';
+              if (cEv && cEv.concreteIssue) {
+                concreteTone = val === 20 ? 'tone-pass' : val >= 10 ? 'tone-warn' : 'tone-fail';
+                concreteBadge = cEv.measured ? 'Mesuré par crawl DOM ✓' : 'Capture crawl · Revue visuelle';
+                concreteText = cEv.concreteIssue;
+              } else if (evidence && evidence.status === 'BLOCKED_ANTIBOT') {
+                concreteTone = 'tone-warn';
+                concreteBadge = 'Bloqué anti-bot (WAF)';
+                concreteText = 'Le site a bloqué le crawl automatisé (anti-bot/WAF). Importez une capture d\'écran manuelle ci-dessous pour valider ce critère sans erreur.';
+              } else if (val === 20) {
+                concreteTone = 'tone-pass';
+                concreteBadge = 'Estimation (à confirmer par crawl)';
+                concreteText = `Aucun écart signalé sur ce point (${c.label}) — lancez un crawl réel ou importez une capture pour confirmer.`;
+              } else {
+                concreteTone = val >= 10 ? 'tone-warn' : 'tone-fail';
+                concreteBadge = 'Estimation non crawlée (−' + (20 - val) + ' pts)';
+                concreteText = `Écart estimé (−${20 - val} pts) sur « ${c.label} » : ${c.desc} — Lancez « Actualiser l'audit (Crawl) » pour vérifier ce constat sur la vraie page.`;
+              }
+
+              const shotLabel = specificShot
+                ? 'Capture dédiée importée'
+                : autoShot
+                ? (autoShot.includes('_layer2') ? 'Capture réelle · Niveau 2 (Préférences)' : autoShot.includes('_footer') ? 'Capture réelle · Pied de page' : 'Capture réelle · Bannière Niveau 1')
+                : 'Capture bannière associée';
+
+              const shotHtml = finalShot
+                ? `
+                  <div class="criterion-shot-block">
+                    <div class="criterion-shot-bar">
+                      <span><strong>Screenshot associé :</strong> ${shotLabel}</span>
+                      <label class="mini-upload-btn" title="Importer une capture spécifique à ce critère">
+                        Remplacer
+                        <input type="file" class="hidden criterion-shot-input" data-shot-key="${shotKey}" accept="image/*" />
+                      </label>
+                    </div>
+                    <div class="criterion-shot-stage" data-zoom-src="${escapeHtml(finalShot)}" data-zoom-caption="${escapeHtml(brand.name + ' (' + reg.code + ') — ' + c.label + ' : ' + concreteText)}">
+                      <img src="${escapeHtml(finalShot)}" alt="Screenshot ${escapeHtml(c.label)}" loading="lazy" />
+                    </div>
+                  </div>
+                `
+                : `
+                  <div class="criterion-shot-empty">
+                    <span>Aucun screenshot capturé sur ce point (lancez le crawl ou importez une capture).</span>
+                    <label class="mini-upload-btn">
+                      + Screenshot
+                      <input type="file" class="hidden criterion-shot-input" data-shot-key="${shotKey}" accept="image/*" />
+                    </label>
+                  </div>
+                `;
+
               return `
                 <div class="audit-criterion-row">
                   <div class="audit-criterion-head">
@@ -971,6 +1091,14 @@
                       `;
                     }).join('')}
                   </div>
+                  <div class="criterion-concrete-box ${concreteTone}">
+                    <div class="criterion-concrete-head">
+                      <span>Constat concret sur ${escapeHtml(brand.shortName)}</span>
+                      <span class="mono-tag">${escapeHtml(concreteBadge)}</span>
+                    </div>
+                    <div>${escapeHtml(concreteText)}</div>
+                  </div>
+                  ${shotHtml}
                   ${
                     val < 20 && c.recommendation
                       ? `<div class="criterion-reco-box"><strong>Recommandation (+${20 - val} pts) :</strong> ${escapeHtml(c.recommendation)}</div>`
@@ -1100,7 +1228,10 @@
       <div>
         <div class="audit-group-title" style="margin-bottom:6px;">
           <span>Statut Double-Check (${reg.code})</span>
-          <span class="verify-pill tone-${getVerificationMeta(vStage).tone}">${getVerificationMeta(vStage).label}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="verify-pill tone-${getVerificationMeta(vStage).tone}">${getVerificationMeta(vStage).label}</span>
+            <button type="button" class="btn btn-crawl" id="btnRecrawlThisBrand" style="padding:4px 9px;font-size:11px;">Re-crawler ce site</button>
+          </div>
         </div>
         <div class="verify-bar" role="group" aria-label="Statut de vérification">
           <button type="button" class="verify-step-btn ${vStage === 'unverified' ? 'active-unverified' : ''}" data-set-stage="unverified">1. À vérifier</button>
@@ -1177,6 +1308,49 @@
       ${renderCriteriaBlock('wording', `Conformité Textuelle — Wording (${reg.code})`, reg.wordingCriteria, audit.wording)}
     `;
 
+    // Bind re-crawl this specific brand button (opens security popup pre-filtered)
+    const btnRecrawl = document.getElementById('btnRecrawlThisBrand');
+    if (btnRecrawl) {
+      btnRecrawl.addEventListener('click', () => showCrawlSecurityModal(brand.id));
+    }
+
+    // Bind lightbox zoom on any criterion screenshot
+    body.querySelectorAll('[data-zoom-src]').forEach((stage) => {
+      stage.addEventListener('click', () => {
+        openLightbox(stage.dataset.zoomSrc, stage.dataset.zoomCaption);
+      });
+    });
+
+    // Bind per-criterion screenshot uploads
+    body.querySelectorAll('.criterion-shot-input').forEach((inp) => {
+      inp.addEventListener('change', (evt) => {
+        const file = evt.target.files && evt.target.files[0];
+        if (!file) return;
+        const shotKey = inp.dataset.shotKey;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 960;
+            const scale = Math.min(1, maxW / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            state.criterionScreenshots[shotKey] = canvas.toDataURL('image/jpeg', 0.82);
+            if (getVerificationStage(brand.id, lawId) === 'unverified') {
+              state.verificationStages[editKey] = 'check1';
+            }
+            saveState();
+            renderAll();
+            renderDrawer();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+
     // Bind verification stage switcher
     body.querySelectorAll('[data-set-stage]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1249,7 +1423,214 @@
   }
 
   function closeModal() {
+    if (state.crawlPollTimer) {
+      clearInterval(state.crawlPollTimer);
+      state.crawlPollTimer = null;
+    }
     document.getElementById('modalOverlay').classList.add('hidden');
+  }
+
+  /* ---------- Security Confirmation Popup & Live Crawl Launcher ---------- */
+  async function showCrawlSecurityModal(preselectedBrandId) {
+    const lawId = state.activeLaw;
+    const reg = REGULATIONS[lawId];
+    const availBrands = getAvailableBrands(lawId);
+
+    let backendOnline = false;
+    let chromeReady = false;
+    try {
+      const resp = await fetch('/api/health', { cache: 'no-store' });
+      if (resp.ok) {
+        const info = await resp.json();
+        backendOnline = Boolean(info && info.ok);
+        chromeReady = Boolean(info && info.chrome);
+      }
+    } catch (e) {
+      backendOnline = false;
+    }
+
+    const brandOptions =
+      `<option value="ALL"${!preselectedBrandId ? ' selected' : ''}>Tous les sites déployés pour ${reg.code} (${availBrands.length} sites)</option>` +
+      availBrands
+        .map(
+          (b) =>
+            `<option value="${b.id}"${preselectedBrandId === b.id ? ' selected' : ''}>${escapeHtml(b.name)} — ${escapeHtml(b.urls[lawId])}</option>`
+        )
+        .join('');
+
+    const backendBanner = backendOnline
+      ? `<div style="padding:9px 12px;border-radius:7px;background:var(--success-bg);color:var(--success);font-size:12px;font-weight:600;">✓ Serveur d'audit local connecté (${chromeReady ? 'Google Chrome détecté' : '⚠️ Chrome non détecté'}) — prêt à crawler en direct.</div>`
+      : `<div class="discrepancy-alert"><strong>Serveur local de crawl non détecté :</strong> le crawl en direct depuis le navigateur nécessite de lancer le serveur local <code>python3 server.py</code> (sur un hébergement statique type GitHub Pages, les crawls Chrome s'exécutent uniquement en local).<div class="cli-code-box" style="margin-top:6px;">cd /Users/covindassamyclement/Documents/Privacy-Auditor && python3 server.py</div></div>`;
+
+    openModal(
+      `⚠️ Confirmation de sécurité — Actualiser l'audit (${reg.flag} ${reg.code})`,
+      `
+        <div id="crawlModalContainer" style="display:flex;flex-direction:column;gap:14px;">
+          ${backendBanner}
+
+          <div class="security-warning-box">
+            <strong>Vérifications de sécurité avant lancement du crawl :</strong>
+            <ul>
+              <li><strong>Connexions externes réelles :</strong> Google Chrome va ouvrir une session en profil vierge sur les URLs officielles sélectionnées pour capturer le Niveau 1, le Niveau 2 (Préférences) et le pied de page.</li>
+              <li><strong>Cohérence Geo-IP / VPN :</strong> les CMP entreprise (OneTrust, Didomi) adaptent la bannière à votre adresse IP. Pour <strong>${escapeHtml(reg.country)} (${reg.code})</strong>, assurez-vous que votre IP / VPN correspond bien au pays cible.</li>
+              <li><strong>Respect strict anti-bot :</strong> aucun contournement de CAPTCHA ou WAF n'est tenté ; tout site protégé est simplement marqué <code>Bloqué anti-bot</code> pour revue manuelle.</li>
+              <li><strong>Mise à jour des preuves :</strong> les nouvelles captures PNG, mesures DOM/CSS et notes mesurées remplaceront les données précédentes pour le périmètre choisi.</li>
+            </ul>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="crawlScopeSelect">Périmètre du crawl (${reg.flag} ${reg.country})</label>
+              <select id="crawlScopeSelect">${brandOptions}</select>
+            </div>
+            <div class="form-field">
+              <label for="crawlModeSelect">Mode Google Chrome</label>
+              <select id="crawlModeSelect">
+                <option value="headed" selected>Fenêtre visible (Recommandé · moins bloqué)</option>
+                <option value="headless">Headless (arrière-plan)</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="crawlWaitSelect">Temps d'attente chargement CMP</label>
+              <select id="crawlWaitSelect">
+                <option value="6" selected>6 secondes (Standard)</option>
+                <option value="9">9 secondes (Sites lourds / VPN lent)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="security-confirm-check">
+            <input type="checkbox" id="crawlSecurityCheckbox" />
+            <span>Je confirme vouloir lancer ce crawl réel sur les sites sélectionnés, j'ai vérifié mon IP/VPN pour ${escapeHtml(reg.country)} et j'accepte d'actualiser les captures et notes locales.</span>
+          </label>
+
+          <div class="form-actions">
+            <button type="button" class="btn btn-ghost" id="btnCancelCrawl">Annuler</button>
+            <button type="button" class="btn btn-crawl" id="btnConfirmLaunchCrawl" disabled>
+              Confirmer et lancer le crawl
+            </button>
+          </div>
+        </div>
+      `
+    );
+
+    const chk = document.getElementById('crawlSecurityCheckbox');
+    const btnLaunch = document.getElementById('btnConfirmLaunchCrawl');
+    document.getElementById('btnCancelCrawl').addEventListener('click', closeModal);
+
+    chk.addEventListener('change', () => {
+      btnLaunch.disabled = !(chk.checked && backendOnline && chromeReady);
+    });
+
+    btnLaunch.addEventListener('click', async () => {
+      const scopeVal = document.getElementById('crawlScopeSelect').value;
+      const headed = document.getElementById('crawlModeSelect').value === 'headed';
+      const waitSec = Number(document.getElementById('crawlWaitSelect').value || 6);
+      const brandsPayload = scopeVal === 'ALL' ? 'ALL' : [scopeVal];
+
+      btnLaunch.disabled = true;
+      btnLaunch.textContent = 'Lancement en cours…';
+
+      try {
+        const startResp = await fetch('/api/crawl', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            law: lawId,
+            brands: brandsPayload,
+            headed,
+            waitSec,
+            confirmed: true
+          })
+        });
+        const startData = await startResp.json();
+        if (!startResp.ok) {
+          alert(startData.error || 'Impossible de lancer le crawl.');
+          btnLaunch.disabled = false;
+          btnLaunch.textContent = 'Confirmer et lancer le crawl';
+          return;
+        }
+        renderCrawlProgressView(lawId);
+      } catch (err) {
+        alert('Erreur de connexion au serveur local de crawl : ' + err.message);
+        btnLaunch.disabled = false;
+        btnLaunch.textContent = 'Confirmer et lancer le crawl';
+      }
+    });
+  }
+
+  function renderCrawlProgressView(lawId) {
+    const reg = REGULATIONS[lawId];
+    const container = document.getElementById('crawlModalContainer');
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="crawl-progress-wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+          <strong id="crawlStatusHeadline">Crawl ${reg.flag} ${reg.code} en cours…</strong>
+          <span id="crawlProgressCount" class="mono-tag">0 / …</span>
+        </div>
+        <div class="crawl-bar-track">
+          <div id="crawlBarFill" class="crawl-bar-fill" style="width:6%"></div>
+        </div>
+        <div id="crawlLogBox" class="crawl-log-box">Initialisation de Google Chrome…</div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-primary hidden" id="btnFinishCrawlModal">
+            Appliquer les résultats et fermer
+          </button>
+        </div>
+      </div>
+    `;
+
+    const poll = async () => {
+      try {
+        const r = await fetch('/api/crawl/status', { cache: 'no-store' });
+        if (!r.ok) return;
+        const st = await r.json();
+        const pct = st.total > 0 ? Math.min(100, Math.round((st.completed / st.total) * 100)) : 10;
+        const bar = document.getElementById('crawlBarFill');
+        const cnt = document.getElementById('crawlProgressCount');
+        const head = document.getElementById('crawlStatusHeadline');
+        const logBox = document.getElementById('crawlLogBox');
+        if (bar) bar.style.width = `${st.running ? Math.max(8, pct) : 100}%`;
+        if (cnt) cnt.textContent = `${st.completed || 0} / ${st.total || '…'}`;
+        if (head) {
+          head.textContent = st.running
+            ? `Crawl en cours : ${st.currentBrand || 'chargement…'}`
+            : st.error
+            ? `Crawl interrompu : ${st.error}`
+            : `✓ Crawl ${reg.code} terminé — preuves & screenshots actualisés`;
+        }
+        if (logBox && Array.isArray(st.logs)) {
+          logBox.innerHTML = st.logs.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+          logBox.scrollTop = logBox.scrollHeight;
+        }
+
+        if (!st.running) {
+          clearInterval(state.crawlPollTimer);
+          state.crawlPollTimer = null;
+          // Fetch fresh verified evidence immediately and sync into live UI
+          const vr = await fetch('/api/verified', { cache: 'no-store' });
+          if (vr.ok) {
+            VERIFIED_EVIDENCE = await vr.json();
+            applyVerifiedEvidenceToState(VERIFIED_EVIDENCE, true);
+            saveState();
+            renderAll();
+            if (state.drawerBrandId) renderDrawer();
+          }
+          const btnDone = document.getElementById('btnFinishCrawlModal');
+          if (btnDone) {
+            btnDone.classList.remove('hidden');
+            btnDone.addEventListener('click', closeModal);
+          }
+        }
+      } catch (e) {
+        // retry next tick
+      }
+    };
+
+    poll();
+    state.crawlPollTimer = setInterval(poll, 1000);
   }
 
   function showDoubleCheckModal() {
@@ -1724,6 +2105,8 @@
       state.editedKeys = {};
       state.verificationStages = { prada_GDPR: 'check1' };
       state.customScreenshots = {};
+      state.criterionScreenshots = {};
+      applyVerifiedEvidenceToState(VERIFIED_EVIDENCE, false);
       renderAll();
       if (state.drawerBrandId) renderDrawer();
     });
@@ -1743,11 +2126,22 @@
     document.getElementById('drawerBackdrop').addEventListener('click', closeDrawer);
 
     // Top bar actions
+    document.getElementById('btnRunCrawl').addEventListener('click', () => showCrawlSecurityModal(null));
     document.getElementById('btnDoubleCheck').addEventListener('click', showDoubleCheckModal);
     document.getElementById('btnCompareAll').addEventListener('click', showCompareModal);
     document.getElementById('btnAddBrand').addEventListener('click', showAddBrandModal);
     document.getElementById('btnExportCsv').addEventListener('click', exportCurrentLawCsv);
     document.getElementById('btnMethodology').addEventListener('click', showMethodologyModal);
+
+    // Lightbox close
+    const btnCloseLb = document.getElementById('btnCloseLightbox');
+    const lbOverlay = document.getElementById('lightboxOverlay');
+    if (btnCloseLb) btnCloseLb.addEventListener('click', closeLightbox);
+    if (lbOverlay) {
+      lbOverlay.addEventListener('click', (e) => {
+        if (e.target.id === 'lightboxOverlay') closeLightbox();
+      });
+    }
 
     // Modal close
     document.getElementById('btnCloseModal').addEventListener('click', closeModal);
@@ -1780,11 +2174,14 @@
       resizeRaf = requestAnimationFrame(() => renderMatrix());
     });
 
-    // Escape key closes modal -> drawer -> expanded matrix in priority order
+    // Escape key closes lightbox -> modal -> drawer -> expanded matrix in priority order
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
+        const lb = document.getElementById('lightboxOverlay');
         const modal = document.getElementById('modalOverlay');
-        if (modal && !modal.classList.contains('hidden')) {
+        if (lb && !lb.classList.contains('hidden')) {
+          closeLightbox();
+        } else if (modal && !modal.classList.contains('hidden')) {
           closeModal();
         } else if (state.drawerBrandId) {
           closeDrawer();
@@ -1795,7 +2192,19 @@
     });
   }
 
-  // Boot
+  // Boot: apply any existing verified crawl evidence & also refresh from /api/verified if local server is active
+  applyVerifiedEvidenceToState(VERIFIED_EVIDENCE, false);
   bindEvents();
   renderAll();
+
+  fetch('/api/verified', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((fresh) => {
+      if (fresh && Object.keys(fresh).length) {
+        VERIFIED_EVIDENCE = fresh;
+        applyVerifiedEvidenceToState(VERIFIED_EVIDENCE, false);
+        renderAll();
+      }
+    })
+    .catch(() => {});
 })();
